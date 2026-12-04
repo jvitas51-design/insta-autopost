@@ -414,5 +414,56 @@
    "news": "18190567288419719",
    "reel": "18093284864264943"
   }
+ },
+ {
+  "reel": "ABN-052K",
+  "photo": "ABN-051K",
+  "reel_sku": "ABN-052K",
+  "photo_sku": "ABN-051K",
+  "news_first": [
+   "ABN-049K"
+  ],
+  "news_sets": [
+   "ABN021802",
+   "ABN030127",
+   "ABN021791",
+   "ABN03013",
+   "ABN02159",
+   "ABN0390",
+   "ABN021804",
+   "ABN03012",
+   "ABN021796"
+  ],
+  "selection": [
+   "ABN-058K",
+   "ABN-048K",
+   "ABN-1031",
+   "ABN-1019",
+   "ABN-056K",
+   "ABN-054K",
+   "ABN-0538",
+   "ABN-1012",
+   "ABN-007K",
+   "ABN-039K",
+   "ABN-1067",
+   "ABN-1058",
+   "ABN-046K",
+   "ABN-043K",
+   "ABN-1064",
+   "ABN-0754",
+   "ABN-007B",
+   "ABN-003B"
+  ],
+  "date": "2026-12-04",
+  "order": [
+   "reel",
+   "news",
+   "selection"
+  ],
+  "media": {
+   "reel": "18110900329975448",
+   "news": "18124099817055996",
+   "selection": "18040787342889437"
+  }
  }
 ]
