@@ -1,1 +1,33 @@
-Киев 2026-12-06 18:18, последний постинг 2026-12-04, пора: False, публикация включена: True
+[main 5011ee1] post 2026-12-07: media
+ 21 files changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 posts/2026-12-07/news_01.jpg
+ create mode 100644 posts/2026-12-07/news_02.jpg
+ create mode 100644 posts/2026-12-07/news_03.jpg
+ create mode 100644 posts/2026-12-07/news_04.jpg
+ create mode 100644 posts/2026-12-07/news_05.jpg
+ create mode 100644 posts/2026-12-07/news_06.jpg
+ create mode 100644 posts/2026-12-07/news_07.jpg
+ create mode 100644 posts/2026-12-07/news_08.jpg
+ create mode 100644 posts/2026-12-07/news_09.jpg
+ create mode 100644 posts/2026-12-07/news_10.jpg
+ create mode 100644 posts/2026-12-07/reel_cover.jpg
+ create mode 100644 posts/2026-12-07/sel_00.jpg
+ create mode 100644 posts/2026-12-07/sel_01.jpg
+ create mode 100644 posts/2026-12-07/sel_02.jpg
+ create mode 100644 posts/2026-12-07/sel_03.jpg
+ create mode 100644 posts/2026-12-07/sel_04.jpg
+ create mode 100644 posts/2026-12-07/sel_05.jpg
+ create mode 100644 posts/2026-12-07/sel_06.jpg
+ create mode 100644 posts/2026-12-07/sel_07.jpg
+ create mode 100644 posts/2026-12-07/sel_08.jpg
+ create mode 100644 posts/2026-12-07/sel_09.jpg
+To https://github.com/jvitas51-design/insta-autopost
+   461b0c7..5011ee1  main -> main
+[main d248193] post 2026-12-07: history
+ 1 file changed, 53 insertions(+)
+To https://github.com/jvitas51-design/insta-autopost
+   5011ee1..d248193  main -> main
+Киев 2026-12-07 22:42, последний постинг 2026-12-04, пора: True, публикация включена: True
+опубликовано Оновлена підбірка 18127012297940714
+опубликовано Новинки 18366885328221388
+опубликовано Рилс 17939633829414151
