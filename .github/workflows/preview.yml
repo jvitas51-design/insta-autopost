@@ -5,6 +5,13 @@ on:
       rows:
         description: 'Сколько постингов вперёд показать'
         default: '5'
+      reel_channel:
+        description: 'Зібрати одне прев’ю з каналу рілсів'
+        type: boolean
+        default: false
+      preview_certificate:
+        description: 'Публічний сертифікат отримувача для шифрування артефакту (base64)'
+        type: string
   push:
     paths: ['app/**', 'library/**', 'config.json', '.github/workflows/preview.yml']
 permissions:
@@ -12,6 +19,7 @@ permissions:
 concurrency: preview
 jobs:
   preview:
+    if: github.event_name != 'workflow_dispatch' || !inputs.reel_channel
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -30,3 +38,59 @@ jobs:
           git config user.name autopost-bot; git config user.email autopost-bot@users.noreply.github.com
           git pull -q --rebase || true
           git add -A preview logs cache && git commit -qm "preview" && git push -q || true
+
+  telegram-reel:
+    if: github.event_name == 'workflow_dispatch' && inputs.reel_channel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: autopost
+      cancel-in-progress: false
+    steps:
+      - name: Перевірити сертифікат отримувача
+        env:
+          PREVIEW_CERTIFICATE: ${{ inputs.preview_certificate }}
+        run: |
+          printf '%s' "$PREVIEW_CERTIFICATE" | base64 -d > "$RUNNER_TEMP/reel-preview-recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/reel-preview-recipient.pem" -noout -checkend 0
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /app/
+            /config.json
+            /requirements.txt
+            /state/
+            /library/photos/
+            /library/templates/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
+      - run: pip install -q -r requirements.txt
+      - name: Зібрати прев’ю без публікації
+        id: telegram-preview
+        env:
+          TG_READER_API_ID: ${{ secrets.TG_READER_API_ID }}
+          TG_READER_API_HASH: ${{ secrets.TG_READER_API_HASH }}
+          TG_READER_SESSION: ${{ secrets.TG_READER_SESSION }}
+        run: |
+          export PREVIEW_OUTPUT_DIR="$RUNNER_TEMP/telegram-preview"
+          export AUTOPOST_CACHE_DIR="$RUNNER_TEMP/telegram-preview-cache"
+          mkdir -p "$PREVIEW_OUTPUT_DIR"
+          python app/main.py preview-reel > "$PREVIEW_OUTPUT_DIR/preview.log" 2>&1
+      - name: Зашифрувати обкладинку і звіт
+        if: always() && (steps.telegram-preview.outcome == 'success' || steps.telegram-preview.outcome == 'failure')
+        run: |
+          tar -C "$RUNNER_TEMP/telegram-preview" -czf "$RUNNER_TEMP/preview.tar.gz" .
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/preview.tar.gz" -out "$RUNNER_TEMP/preview.cms" "$RUNNER_TEMP/reel-preview-recipient.pem"
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.telegram-preview.outcome == 'success' || steps.telegram-preview.outcome == 'failure')
+        with:
+          name: telegram-reel-preview
+          path: ${{ runner.temp }}/preview.cms
+          if-no-files-found: error
+          retention-days: 1

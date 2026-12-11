@@ -103,11 +103,13 @@ def painting_details(product):
 
 
 class Library:
-    def __init__(self, catalog):
+    def __init__(self, catalog, reel_posts=None):
         self.products = {p['articul']: p for p in catalog if p.get('articul')}
         self.available = {sku: p for sku, p in self.products.items() if available(p)}
         self.photos = self._media('photos', ('.jpg', '.jpeg', '.png'))
-        self.reels = self._media('reels', ('.mp4', '.mov'))
+        self.channel_reels = {post.id: post for post in reel_posts or [] if post.sku in self.available}
+        self.reels = (self._media('reels', ('.mp4', '.mov')) if reel_posts is None
+                      else self.channel_reels)
         self.templates = read_json(MEDIA_ROOT / 'templates' / 'templates.json', {})
         self.sources = read_json(CACHE / 'art_sources.json', {})
         self.feat = read_json(CACHE / 'features.json', {})
@@ -118,7 +120,7 @@ class Library:
                  and p.get('kind') == 'single' and any(
                      c == PAINTING_CATEGORY or c.startswith(PAINTING_CATEGORY + '/')
                      for c in p.get('categories') or [])}
-        needed = owned | {sku_of(asset) for asset in (*self.photos, *self.reels)}
+        needed = owned | {sku_of(asset) for asset in self.photos} | {self.reel_sku(asset) for asset in self.reels}
         for sku in sorted(needed):
             try:
                 url = first_image(self.available[sku])
@@ -139,6 +141,10 @@ class Library:
             if sku not in self.image_errors and shape_of(self.available[sku])
         }
         self.sets = self._sets()
+
+    def reel_sku(self, asset):
+        channel = self.channel_reels.get(asset)
+        return channel.sku if channel else sku_of(asset)
 
     def _media(self, folder, extensions):
         files = sorted((MEDIA_ROOT / folder).iterdir())

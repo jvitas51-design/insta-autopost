@@ -45,7 +45,7 @@ def plan(lib, history):
     features, pool = lib.feat, lib.paintings
     issues, warnings = {}, []
     seen = set().union(*(recent(history, key, 2) for key in ('reel_sku', 'photo_sku', 'news_first')))
-    valid = [asset for asset in lib.reels if sku_of(asset) in features]
+    valid = [asset for asset in lib.reels if lib.reel_sku(asset) in features]
     shapes = {shape: {sku for sku in pool if pool[sku]['shape'] == shape} for shape in ('round', 'rect')}
 
     def can_pair(asset, excluded):
@@ -56,32 +56,46 @@ def plan(lib, history):
         return features[sku_of(asset)]
 
     def row_fit(asset):
-        reel_colour = [colour(asset)]
+        reel_sku = lib.reel_sku(asset)
+        reel_colour = [features[reel_sku]]
         photos = [palette.group_distance(reel_colour, colour(photo)) for photo in lib.photos
-                  if sku_of(photo) != sku_of(asset) and sku_of(photo) not in seen
-                  and photo not in recent(history, 'photo') and can_pair(photo, sku_of(asset))]
+                  if sku_of(photo) != reel_sku and sku_of(photo) not in seen
+                  and photo not in recent(history, 'photo') and can_pair(photo, reel_sku)]
         news = [palette.group_distance(reel_colour, features[sku]) for sku in pool
-                if sku != sku_of(asset) and sku not in seen]
+                if sku != reel_sku and sku not in seen]
         return min(photos, default=1) + min(news, default=1)
 
     reel = None
     if valid:
         fresh = [asset for asset in valid if asset not in recent(history, 'reel')
-                 and sku_of(asset) not in recent(history, 'reel_sku')]
-        eligible = [asset for asset in fresh if sku_of(asset) not in seen] or fresh
+                 and lib.reel_sku(asset) not in recent(history, 'reel_sku')]
+        eligible = [asset for asset in fresh if lib.reel_sku(asset) not in seen] or fresh
         if eligible:
-            oldest = max(min(last_used(history, 'reel', asset), 50) for asset in eligible)
-            tier = [asset for asset in eligible if min(last_used(history, 'reel', asset), 50) >= oldest - 1]
+            def age(asset):
+                exact = last_used(history, 'reel', asset)
+                if asset in lib.channel_reels:
+                    return min(exact, last_used(history, 'reel_sku', lib.reel_sku(asset)), 50)
+                return min(exact, 50)
+
+            oldest = max(age(asset) for asset in eligible)
+            tier = [asset for asset in eligible if age(asset) >= oldest - 1]
         else:
-            oldest = max(last_used(history, 'reel_sku', sku_of(asset)) for asset in valid)
-            tier = [asset for asset in valid if last_used(history, 'reel_sku', sku_of(asset)) == oldest]
+            def last_repeated(asset):
+                age = last_used(history, 'reel_sku', lib.reel_sku(asset))
+                if asset in lib.channel_reels:
+                    message_age = last_used(history, 'reel', asset)
+                    return min(age, message_age), message_age
+                return age, 0
+
+            oldest = max(last_repeated(asset) for asset in valid)
+            tier = [asset for asset in valid if last_repeated(asset) == oldest]
             warnings.append('Для рілса немає доступного відео поза останніми 4 публікаціями. Обрано картину, яка виходила найдавніше.')
         reel = min(tier, key=row_fit)
     else:
         issues['reel'] = 'немає доступного відео з даними картини на сайті'
 
-    reel_sku = sku_of(reel) if reel else None
-    anchor = [colour(reel)] if reel else []
+    reel_sku = lib.reel_sku(reel) if reel else None
+    anchor = [features[reel_sku]] if reel else []
     possible = [asset for asset in lib.photos if sku_of(asset) != reel_sku and can_pair(asset, reel_sku)]
     photos = [asset for asset in possible if asset not in recent(history, 'photo')
               and sku_of(asset) not in recent(history, 'photo_sku') and sku_of(asset) not in seen]

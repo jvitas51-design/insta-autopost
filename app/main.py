@@ -2,10 +2,11 @@
   python app/main.py preview [N]   — план и картинка будущей сетки на N постингов вперёд
   python app/main.py run           — если пора, собрать и опубликовать очередной ряд
 """
-import datetime, json, os, subprocess, sys, time, urllib.request
-from contextlib import contextmanager
+import datetime, hashlib, http.client, json, os, subprocess, sys, time, urllib.request
+from contextlib import ExitStack, contextmanager
 from PIL import Image
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, os.path.dirname(__file__))
 import catalog as cat
@@ -20,6 +21,8 @@ from posting_state import (
     load_publication, published_on, read_json, write_json,
 )
 from report import error_detail, report_error, run_url, send_report
+from telegram_reels import ReaderUnavailable, ReelDocumentChanged, TelegramReels
+from temporary_reel import temporary_url
 
 CFG = json.load(open(P('config.json'), encoding='utf-8'))
 
@@ -28,8 +31,32 @@ def load_history():
     return read_json(HISTORY, [])
 
 
-def load_lib():
-    return Library(cat.fetch())
+def load_lib(require_channel=False):
+    catalog = cat.fetch()
+    reader = TelegramReels(CFG['reels_channel_id'])
+    try:
+        posts, skipped = reader.index()
+    except ReaderUnavailable:
+        if require_channel:
+            raise
+        return Library(catalog), reader, [], [], True
+    return Library(catalog, posts), reader, posts, skipped, False
+
+
+def select_content(lib, reader, history, already_posted, workspace):
+    plan = make_plan(lib, history)
+    chosen = lib.channel_reels.get(plan['reel'])
+    if not chosen or 'reel' in already_posted:
+        return lib, plan, None, False
+    try:
+        video = reader.download(chosen, workspace)
+    except ReaderUnavailable:
+        lib = Library(list(lib.products.values()))
+        return lib, make_plan(lib, history), None, True
+    except (ReelDocumentChanged, OSError) as error:
+        plan['_issues']['reel'] = f'не вдалося завантажити відео ({error_detail(error)})'
+        return lib, plan, None, False
+    return lib, plan, video, False
 
 
 def kind_of(media):
@@ -55,12 +82,14 @@ def raw_url(path, revision):
     return f'https://raw.githubusercontent.com/{repo}/{revision}/' + urllib.request.quote(rel)
 
 
-def wait_public(url, timeout=300):
+def wait_public(url, timeout=300, *, first_byte=False):
     t0 = time.time()
     while time.time() - t0 < timeout:
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=30) as r:
-                if r.status == 200:
+            request = (urllib.request.Request(url, headers={'Range': 'bytes=0-0'}) if first_byte
+                       else urllib.request.Request(url, method='HEAD'))
+            with urllib.request.urlopen(request, timeout=30) as r:
+                if r.status in (200, 206):
                     return
         except Exception:
             pass
@@ -85,7 +114,7 @@ def post_inputs(lib, plan, kind):
     return captions.news(prices), products
 
 
-def build_posts(lib, plan, order, out, seed, date, previous, posts):
+def build_posts(lib, plan, order, out, seed, date, previous, posts, reel_video=None, private_cover_dir=None):
     files, texts, selected = {}, {}, {}
     issues = dict(plan['_issues'])
     used = {sku for entry in posts.values() for sku in entry.get('accessories', [])}
@@ -96,7 +125,8 @@ def build_posts(lib, plan, order, out, seed, date, previous, posts):
             start, products = post_inputs(lib, plan, kind)
             extras, winter = accessories.blocks(lib.available, products, previous, used, date)
             text, skus = captions.with_products(kind, start, lib.available, extras, winter)
-            files.update(render(lib, plan, out, seed=seed, kind=kind))
+            destination = private_cover_dir if kind == 'reel' and reel_video and private_cover_dir else out
+            files.update(render(lib, plan, destination, seed=seed, kind=kind, reel_video=reel_video))
         except Exception as error:
             issues[kind] = f'не вдалося підготувати пост ({error_detail(error)})'
             print(f'{TYPES[kind]}: {error}', file=sys.stderr)
@@ -116,7 +146,7 @@ def previous_accessories(state, day):
 
 
 def preview(n=5):
-    lib = load_lib()
+    lib, reader, _, _, _ = load_lib()
     history = load_history()
     state = load_publication()
     day = datetime.datetime.now(KYIV).date()
@@ -134,10 +164,11 @@ def preview(n=5):
           f'аксесуарів {sum(accessories.usable(lib.available, sku) for sku in accessories.ITEMS)}, '
           f'зимових товарів {sum(accessories.usable(lib.available, sku) for sku in accessories.WINTER)}')
     for i in range(n):
-        plan = make_plan(lib, sim)
         out = output / f'p{i+1}'
         order = order_after(newest)
-        files, texts, selected, issues = build_posts(lib, plan, order, out, len(sim), day, previous, {})
+        with TemporaryDirectory(prefix='autopost-reel-') as workspace:
+            lib, plan, video, _ = select_content(lib, reader, sim, {}, workspace)
+            files, texts, selected, issues = build_posts(lib, plan, order, out, len(sim), day, previous, {}, video)
         for kind, caption in texts.items():
             (out / f'{kind}.txt').write_text(caption + '\n', encoding='utf-8')
         data = {'date': day.isoformat(), 'order': order, 'cards': plan['cards'], **row_record(plan),
@@ -159,6 +190,51 @@ def preview(n=5):
     (output / 'plan.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     write_json(output / 'preview_details.json', inventory)
     print('\n'.join(lines))
+
+
+def preview_reel():
+    lib, reader, indexed, skipped, _ = load_lib(require_channel=True)
+    day = datetime.datetime.now(KYIV).date().isoformat()
+    history = planning_history(load_history(), load_publication(), day)
+    plan = make_plan(lib, history)
+    post = lib.channel_reels.get(plan['reel'])
+    if not post:
+        raise RuntimeError('У каналі немає доступного відео для прев’ю')
+    output = Path(os.environ.get('PREVIEW_OUTPUT_DIR', P('preview'))) / 'telegram'
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='autopost-reel-') as workspace:
+        video = reader.download(post, workspace)
+        files = render(lib, plan, output, kind='reel', reel_video=video)
+        size = video.stat().st_size
+        original = P('library', 'reels', Path(post.name).name)
+        matched = None
+        recorded = subprocess.run(
+            ['git', 'rev-parse', '--verify', f'HEAD:library/reels/{Path(post.name).name}'],
+            cwd=P(), capture_output=True, text=True,
+        )
+        if recorded.returncode == 0:
+            actual = subprocess.check_output(['git', 'hash-object', str(video)], cwd=P(), text=True)
+            matched = actual.strip() == recorded.stdout.strip()
+        elif os.path.isfile(original):
+            with open(original, 'rb') as src, video.open('rb') as dst:
+                matched = hashlib.file_digest(src, 'sha256').digest() == hashlib.file_digest(dst, 'sha256').digest()
+        if matched is False:
+            raise RuntimeError('Байти завантаження відрізняються від оригіналу')
+    report = {
+        'cover': files['cover'], 'sku': post.sku, 'message_id': post.id, 'bytes': size,
+        'telegram_bytes': post.size, 'matches_local_original': matched,
+        'indexed': len(indexed),
+        'eligible': sum(entry.id in lib.channel_reels and entry.sku in lib.feat for entry in indexed),
+        'skipped': [{'id': entry.id, 'link': reader.link(entry.id), 'reason': entry.reason} for entry in skipped],
+    }
+    report['skipped'] += [
+        {'id': entry.id, 'link': reader.link(entry.id),
+         'reason': ('артикул не в наявності на сайті' if entry.sku not in lib.available
+                    else 'сайт не надав придатне фото для підбору кольору')}
+        for entry in indexed if entry.id not in lib.channel_reels or entry.sku not in lib.feat
+    ]
+    write_json(output / 'report.json', report)
+    print(json.dumps(report, ensure_ascii=False))
 
 
 def grid(rows, out, w=360, h=480, gap=4):
@@ -211,39 +287,47 @@ def publication_step(subject, phase):
         raise
 
 
-def prepare_row(ig, history, state, day, posts):
+def prepare_row(ig, history, state, day, posts, workspace):
     previous_plan = state['prepared'].get(day, {})
     with publication_step('Увесь ряд', 'Не вдалося отримати останній пост з Instagram'):
         order = previous_plan.get('order') or order_after(kind_of(ig.latest()))
     with publication_step('Увесь ряд', 'Не вдалося завантажити каталог сайту або підібрати контент'):
-        lib = load_lib()
-        plan = make_plan(lib, history)
+        lib, reader, _, skipped_messages, reader_down = load_lib()
+        lib, plan, video, download_down = select_content(lib, reader, history, posts, workspace)
     out = P('posts', day)
     files, texts, selected, issues = build_posts(
         lib, plan, order, out, len(history), datetime.date.fromisoformat(day),
-        previous_accessories(state, day), posts,
+        previous_accessories(state, day), posts, video, workspace,
     )
     with publication_step('Увесь ряд', 'Не вдалося зберегти матеріали або план публікації'):
         urls = {}
-        if files:
-            paths = [path for kind in ('selection', 'news') for path in files.get(kind, [])]
-            if 'cover' in files:
-                paths.append(files['cover'])
+        paths = [path for kind in ('selection', 'news') for path in files.get(kind, [])]
+        if 'cover' in files and not video:
+            paths.append(files['cover'])
+        if paths:
             commit(f'post {day}: media', paths)
             revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=P(), text=True).strip()
             urls = {kind: [raw_url(path, revision) for path in files[kind]]
                     for kind in ('selection', 'news') if kind in files}
-            if 'reel' in files:
+            if 'reel' in files and not video:
                 urls.update({kind: raw_url(files[kind], revision) for kind in ('reel', 'cover')})
         # Preserve the metadata for posts published by older versions of the workflow.
         for post in state['posts'].get(day, {}).values():
             if 'content' not in post:
                 post['content'] = state['prepared'][post['plan_date']]['record']
+        bad_captions = [reader.link(entry.id) for entry in skipped_messages if entry.bad_caption]
         prepared = {'order': order, 'urls': urls, 'texts': texts, 'record': row_record(plan),
-                    'accessories': selected, 'issue_notice': previous_plan.get('issue_notice')}
+                    'accessories': selected, 'issue_notice': previous_plan.get('issue_notice'),
+                    'reel_bad_captions': bad_captions}
+        notices = state.setdefault('reel_channel_notices', {})
+        announce_reader_down = (reader_down or download_down) and notices.get('last_unavailable_day') != day
+        if announce_reader_down:
+            notices['last_unavailable_day'] = day
         state['prepared'][day] = prepared
         write_json(PUBLICATION, state)
         commit(f'post {day}: prepare row', [PUBLICATION])
+    if announce_reader_down:
+        send_report(ReaderUnavailable.report_detail)
     if issues and issues != prepared['issue_notice']:
         descriptions = '\n'.join(f'{TYPES[kind]} — {reason}' for kind, reason in issues.items())
         if send_report(f'Автопостинг: пропущено пости.\n{descriptions}\n{run_url()}'):
@@ -251,7 +335,8 @@ def prepare_row(ig, history, state, day, posts):
             with publication_step('Увесь ряд', 'Не вдалося зберегти позначку звіту'):
                 write_json(PUBLICATION, state)
                 commit(f'post {day}: record issue notice', [PUBLICATION])
-    return prepared, plan['_warn']
+    direct = (video, files['reel_thumb_offset']) if 'reel_thumb_offset' in files else None
+    return prepared, plan['_warn'], direct
 
 
 def save_post(state, history, day, kind, media_id, published_at):
@@ -312,20 +397,30 @@ def recover_inflight(ig, state, history, day):
         return kind if stamp.date().isoformat() == day else None
 
 
-def create_container(ig, state, day, kind, urls, texts):
+def create_container(ig, state, day, kind, urls, texts, direct, cleanup):
     pending = state.get('inflight')
     if pending:
         if pending['kind'] != kind or pending['plan_date'] != day:
             raise UnknownPublicationResult()
         return pending['container']
-    for url in [urls['reel'], urls['cover']] if kind == 'reel' else urls[kind]:
-        wait_public(url)
-    if kind == 'reel':
-        container = ig.prepare_reel(urls['reel'], urls['cover'], texts[kind])
-    elif len(urls[kind]) == 1:
-        container = ig.prepare_photo(urls[kind][0], texts[kind])
+    if kind == 'reel' and direct:
+        video, offset = direct
+        from publish import InstagramError
+        try:
+            container = ig.prepare_reel_upload(video, texts[kind], offset)
+        except (InstagramError, OSError, http.client.HTTPException, ValueError, KeyError):
+            url = cleanup.enter_context(temporary_url(video))
+            wait_public(url, first_byte=True)
+            container = ig.prepare_reel(url, None, texts[kind], thumb_offset=offset)
     else:
-        container = ig.prepare_carousel(urls[kind], texts[kind])
+        for url in [urls['reel'], urls['cover']] if kind == 'reel' else urls[kind]:
+            wait_public(url)
+        if kind == 'reel':
+            container = ig.prepare_reel(urls['reel'], urls['cover'], texts[kind])
+        elif len(urls[kind]) == 1:
+            container = ig.prepare_photo(urls[kind][0], texts[kind])
+        else:
+            container = ig.prepare_carousel(urls[kind], texts[kind])
     state['inflight'] = {
         'plan_date': day, 'kind': kind, 'container': container,
         'requested_at': datetime.datetime.now(KYIV).isoformat(),
@@ -339,7 +434,7 @@ class UnknownPublicationResult(RuntimeError):
     report_detail = 'не вдалося однозначно визначити результат, повторну публікацію зупинено'
 
 
-def report_row(ig, order, posts, skipped):
+def report_row(ig, order, posts, skipped, state, day):
     order = [kind for kind in order if kind in posts]
     count = sum(kind not in skipped for kind in order)
     if not count:
@@ -356,6 +451,23 @@ def report_row(ig, order, posts, skipped):
             report_error(label, 'Не вдалося отримати посилання з Instagram', error)
             link = 'посилання недоступне'
         lines.append(f'{label}: {link}')
+    notices = state.setdefault('reel_channel_notices', {})
+    reported = notices.setdefault('bad_caption_links', [])
+    invalid = [link for link in state['prepared'].get(day, {}).get('reel_bad_captions', []) if link not in reported]
+    included = []
+    header = 'Некоректні підписи в каналі: '
+    remaining = 4000 - len('\n'.join(lines)) - len(header)
+    for link in invalid:
+        if len(link) + 2 > remaining:
+            break
+        included.append(link)
+        remaining -= len(link) + 2
+    if included:
+        reported.extend(included)
+        with publication_step('Рілс', 'Не вдалося зберегти позначки перевірених дописів'):
+            write_json(PUBLICATION, state)
+            commit(f'post {day}: reserve channel notices', [PUBLICATION])
+        lines.append(header + ', '.join(included))
     send_report('\n'.join(lines))
 
 
@@ -395,12 +507,17 @@ def run():
     posts = published_on(state, history, day)
     if TYPES.keys() <= posts.keys():
         order = history[-1]['order']
-        report_row(ig, order, posts, [kind for kind in order if kind != recovered])
+        report_row(ig, order, posts, [kind for kind in order if kind != recovered], state, day)
         return
     if not force and not day_is_due(state, history, day, CFG['every_days']):
         return
 
-    prepared, warnings = prepare_row(ig, planning_history(history, state, day), state, day, posts)
+    with TemporaryDirectory(prefix='autopost-reel-') as workspace:
+        publish_row(ig, history, state, day, posts, recovered, workspace)
+
+
+def publish_row(ig, history, state, day, posts, recovered, workspace):
+    prepared, warnings, direct = prepare_row(ig, planning_history(history, state, day), state, day, posts, workspace)
     urls, texts = prepared['urls'], prepared['texts']
     skipped = []
     last_post = max((post['published_at'] for post in posts.values() if 'published_at' in post), default=None)
@@ -415,17 +532,18 @@ def run():
         if last_post:
             elapsed = (datetime.datetime.now(KYIV) - last_post).total_seconds()
             time.sleep(max(0, CFG['gap_minutes'] * 60 - elapsed))
-        with publication_step(TYPES[kind], 'Не вдалося підготувати пост для Instagram'):
-            if datetime.datetime.now(KYIV).date().isoformat() != day:
-                raise PublicationDateChanged()
-            container = create_container(ig, state, day, kind, urls, texts)
-        with publication_step(TYPES[kind], 'Не вдалося підтвердити публікацію в Instagram'):
-            if datetime.datetime.now(KYIV).date().isoformat() != day:
-                raise PublicationDateChanged()
-            media_id = ig.publish(container)
-        last_post = datetime.datetime.now(KYIV)
-        with publication_step(TYPES[kind], 'Instagram прийняв пост, але не вдалося зберегти його стан'):
-            save_post(state, history, day, kind, media_id, last_post)
+        with ExitStack() as cleanup:
+            with publication_step(TYPES[kind], 'Не вдалося підготувати пост для Instagram'):
+                if datetime.datetime.now(KYIV).date().isoformat() != day:
+                    raise PublicationDateChanged()
+                container = create_container(ig, state, day, kind, urls, texts, direct, cleanup)
+            with publication_step(TYPES[kind], 'Не вдалося підтвердити публікацію в Instagram'):
+                if datetime.datetime.now(KYIV).date().isoformat() != day:
+                    raise PublicationDateChanged()
+                media_id = ig.publish(container)
+            last_post = datetime.datetime.now(KYIV)
+            with publication_step(TYPES[kind], 'Instagram прийняв пост, але не вдалося зберегти його стан'):
+                save_post(state, history, day, kind, media_id, last_post)
         with publication_step(TYPES[kind], 'Публікація перейшла на наступну добу'):
             if last_post.date().isoformat() != day:
                 raise PublicationDateChanged()
@@ -433,12 +551,14 @@ def run():
         print('опубліковано', TYPES[kind], media_id)
         if kind == 'reel' and warnings:
             send_report('\n'.join([*warnings, run_url()]))
-    report_row(ig, prepared['order'], posts, skipped)
+    report_row(ig, prepared['order'], posts, skipped, state, day)
 
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'preview'
     if cmd == 'preview':
         preview(int(sys.argv[2]) if len(sys.argv) > 2 else 5)
+    elif cmd == 'preview-reel':
+        preview_reel()
     elif cmd == 'run':
         run()

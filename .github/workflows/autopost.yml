@@ -60,7 +60,16 @@ jobs:
         shell: bash
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN_AUTOPOSTING }}
+          TG_READER_API_ID: ${{ secrets.TG_READER_API_ID }}
+          TG_READER_API_HASH: ${{ secrets.TG_READER_API_HASH }}
+          TG_READER_SESSION: ${{ secrets.TG_READER_SESSION }}
+          GH_TOKEN: ${{ github.token }}
           SITNIKS_API_KEY: ${{ secrets.SITNIKS_API_KEY }}
+      - name: Прибрати тимчасове відео
+        if: always() && (steps.publish.outcome == 'success' || steps.publish.outcome == 'failure' || steps.publish.outcome == 'cancelled')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python app/temporary_reel.py
       - name: Зберегти журнал і кеш
         if: always() && (steps.publish.outcome == 'success' || steps.publish.outcome == 'failure')
         env:

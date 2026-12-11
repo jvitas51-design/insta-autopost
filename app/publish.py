@@ -1,5 +1,7 @@
 """Публикация в Instagram через официальный Graph API."""
-import json, os, time, urllib.request, urllib.parse
+import http.client
+import json, time, urllib.request, urllib.parse
+from pathlib import Path
 
 V = 'v21.0'
 G = f'https://graph.facebook.com/{V}'
@@ -84,8 +86,37 @@ class IG:
         self.wait(cid)
         return cid
 
-    def prepare_reel(self, video_url, cover_url, caption):
-        cid = self.post(f'{self.id}/media', media_type='REELS', video_url=video_url, cover_url=cover_url,
-                        caption=caption, share_to_feed='true')['id']
+    def prepare_reel(self, video_url, cover_url, caption, *, thumb_offset=None):
+        cover = {'cover_url': cover_url} if cover_url else {'thumb_offset': thumb_offset}
+        cid = self.post(f'{self.id}/media', media_type='REELS', video_url=video_url,
+                        caption=caption, share_to_feed='true', **cover)['id']
+        self.wait(cid)
+        return cid
+
+    def prepare_reel_upload(self, path, caption, thumb_offset):
+        container = self.post(f'{self.id}/media', media_type='REELS', upload_type='resumable',
+                              caption=caption, share_to_feed='true', thumb_offset=thumb_offset)
+        cid = container['id']
+        endpoint = urllib.parse.urlsplit(container.get('uri') or
+                                       f'https://rupload.facebook.com/ig-api-upload/{V}/{cid}')
+        if (endpoint.scheme != 'https' or endpoint.netloc != 'rupload.facebook.com'
+                or not endpoint.path.startswith('/ig-api-upload/')):
+            raise InstagramError('Instagram повернув некоректну адресу прямого завантаження')
+        path = Path(path)
+        size = str(path.stat().st_size)
+        connection = http.client.HTTPSConnection(endpoint.hostname, timeout=180)
+        try:
+            target = urllib.parse.urlunsplit(('', '', endpoint.path, endpoint.query, ''))
+            with path.open('rb') as video:
+                connection.request('POST', target, body=video, headers={
+                    'Authorization': f'OAuth {self.t}', 'offset': '0', 'file_size': size,
+                    'Content-Length': size, 'Content-Type': 'application/octet-stream',
+                })
+                response = connection.getresponse()
+                result = response.read()
+            if response.status >= 300 or not json.loads(result).get('success'):
+                raise InstagramError(f'Не вдалося передати відео напряму (HTTP {response.status})')
+        finally:
+            connection.close()
         self.wait(cid)
         return cid

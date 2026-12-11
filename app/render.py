@@ -30,7 +30,7 @@ def center_crop(img, slots, width_share=None, cy_share=0.42):
     return img.crop((left, top, left + S, top + S))
 
 
-def render(lib, plan, outdir, seed=0, kind=None):
+def render(lib, plan, outdir, seed=0, kind=None, reel_video=None):
     os.makedirs(outdir, exist_ok=True)
     files = {}
     if kind in (None, 'selection') and plan['photo'] and plan['cards']:
@@ -38,9 +38,11 @@ def render(lib, plan, outdir, seed=0, kind=None):
     if kind in (None, 'news') and (plan['news_first'] or plan['_sets']):
         files['news'] = render_news(lib, plan, outdir, seed)
     if kind in (None, 'reel') and plan['reel']:
-        files['reel'] = lib.reels[plan['reel']]
+        files['reel'] = str(reel_video) if reel_video else lib.reels[plan['reel']]
         files['cover'] = os.path.join(outdir, 'reel_cover.jpg')
-        cover_frame(files['reel'], files['cover'])
+        cover = cover_frame(files['reel'], files['cover'])
+        if reel_video:
+            files['reel_thumb_offset'] = round(cover['cover_time'] * 1000)
     return files
 
 
