@@ -1,1 +1,57 @@
-Киев 01:58: до публикации больше 5.5 ч, жду следующего запуска
+[main bbae0ba] post 2026-12-11: media
+ 21 files changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 posts/2026-12-11/news_01.jpg
+ create mode 100644 posts/2026-12-11/news_02.jpg
+ create mode 100644 posts/2026-12-11/news_03.jpg
+ create mode 100644 posts/2026-12-11/news_04.jpg
+ create mode 100644 posts/2026-12-11/news_05.jpg
+ create mode 100644 posts/2026-12-11/news_06.jpg
+ create mode 100644 posts/2026-12-11/news_07.jpg
+ create mode 100644 posts/2026-12-11/news_08.jpg
+ create mode 100644 posts/2026-12-11/news_09.jpg
+ create mode 100644 posts/2026-12-11/news_10.jpg
+ create mode 100644 posts/2026-12-11/reel_cover.jpg
+ create mode 100644 posts/2026-12-11/sel_00.jpg
+ create mode 100644 posts/2026-12-11/sel_01.jpg
+ create mode 100644 posts/2026-12-11/sel_02.jpg
+ create mode 100644 posts/2026-12-11/sel_03.jpg
+ create mode 100644 posts/2026-12-11/sel_04.jpg
+ create mode 100644 posts/2026-12-11/sel_05.jpg
+ create mode 100644 posts/2026-12-11/sel_06.jpg
+ create mode 100644 posts/2026-12-11/sel_07.jpg
+ create mode 100644 posts/2026-12-11/sel_08.jpg
+ create mode 100644 posts/2026-12-11/sel_09.jpg
+To https://github.com/jvitas51-design/insta-autopost
+   6f65e31..bbae0ba  main -> main
+[main 69e64f4] post 2026-12-11: prepare row
+ 1 file changed, 85 insertions(+)
+ create mode 100644 state/publication.json
+To https://github.com/jvitas51-design/insta-autopost
+   bbae0ba..69e64f4  main -> main
+[main dd091ea] post 2026-12-11: reel ready to publish
+ 1 file changed, 6 insertions(+)
+To https://github.com/jvitas51-design/insta-autopost
+   69e64f4..dd091ea  main -> main
+[main 5d81972] post 2026-12-11: reel published
+ 1 file changed, 10 insertions(+), 7 deletions(-)
+To https://github.com/jvitas51-design/insta-autopost
+   dd091ea..5d81972  main -> main
+[main 817069f] post 2026-12-11: news ready to publish
+ 1 file changed, 6 insertions(+)
+To https://github.com/jvitas51-design/insta-autopost
+   5d81972..817069f  main -> main
+[main d2d966f] post 2026-12-11: news published
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+To https://github.com/jvitas51-design/insta-autopost
+   817069f..d2d966f  main -> main
+[main 763b756] post 2026-12-11: selection ready to publish
+ 1 file changed, 6 insertions(+)
+To https://github.com/jvitas51-design/insta-autopost
+   d2d966f..763b756  main -> main
+[main 6281d9f] post 2026-12-11: selection published
+ 2 files changed, 58 insertions(+), 7 deletions(-)
+To https://github.com/jvitas51-design/insta-autopost
+   763b756..6281d9f  main -> main
+опубліковано Рилс 18106984415540375
+опубліковано Новинки 17912072712356598
+опубліковано Оновлена підбірка 18078063776783806
