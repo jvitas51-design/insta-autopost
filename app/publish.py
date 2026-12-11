@@ -69,6 +69,11 @@ class IG:
             time.sleep(10)
         raise InstagramError('Instagram не обробив файл за відведений час')
 
+    def prepare_photo(self, url, caption):
+        container = self.post(f'{self.id}/media', image_url=url, caption=caption)['id']
+        self.wait(container)
+        return container
+
     def prepare_carousel(self, urls, caption):
         kids = []
         for u in urls[:10]:

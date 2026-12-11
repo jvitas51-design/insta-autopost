@@ -7,7 +7,11 @@ def _get(params):
     for i in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=60) as r:
-                return int(r.headers.get('x-total') or 0), json.loads(r.read())
+                total = r.headers.get('x-total')
+                items = json.load(r)
+                if not isinstance(items, list):
+                    raise ValueError('Сайт повернув некоректний список товарів')
+                return int(total) if total is not None else None, items
         except Exception:
             if i==2: raise
             time.sleep(3)
@@ -17,7 +21,8 @@ def fetch(category=None, limit=100):
         p={'page':page,'limit':limit}
         if category: p['category']=category
         total,items=_get(p); out+=items
-        if not items or len(out)>=total: break
+        if not items or (total is not None and len(out) >= total):
+            break
         page+=1
     return out
 if __name__=='__main__':

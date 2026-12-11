@@ -2,14 +2,16 @@
   python app/main.py preview [N]   — план и картинка будущей сетки на N постингов вперёд
   python app/main.py run           — если пора, собрать и опубликовать очередной ряд
 """
-import copy, datetime, json, os, subprocess, sys, time, urllib.request
+import datetime, json, os, subprocess, sys, time, urllib.request
 from contextlib import contextmanager
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
 import catalog as cat
 import captions
-from library import Library, P
+import accessories
+from library import Library, P, painting_details
 from planner import plan as make_plan
 from render import render
 
@@ -17,7 +19,7 @@ from posting_state import (
     HISTORY, KYIV, PUBLICATION, TYPES, commit, day_is_due, latest_complete_day,
     load_publication, published_on, read_json, write_json,
 )
-from report import report_error, send_report
+from report import error_detail, report_error, run_url, send_report
 
 CFG = json.load(open(P('config.json'), encoding='utf-8'))
 
@@ -26,13 +28,8 @@ def load_history():
     return read_json(HISTORY, [])
 
 
-def load_lib(on_error=None):
-    os.makedirs(P('cache'), exist_ok=True)
-    c, s = P('cache', 'catalog.json'), P('cache', 'sets.json')
-    if os.environ.get('OFFLINE') != '1':
-        json.dump(cat.fetch(), open(c, 'w'), ensure_ascii=False)
-        json.dump(cat.fetch('nabory-kartyn'), open(s, 'w'), ensure_ascii=False)
-    return Library(json.load(open(c)), json.load(open(s)), offline=os.environ.get('OFFLINE') == '1', on_error=on_error)
+def load_lib():
+    return Library(cat.fetch())
 
 
 def kind_of(media):
@@ -71,40 +68,103 @@ def wait_public(url, timeout=300):
     raise TimeoutError('Файл не з’явився за публічним посиланням: ' + url)
 
 
-def describe(lib, p, n):
-    nm = lambda s: captions.title(lib.products[s]['name']['ua']) if s in lib.products else captions.title(lib.reel_info.get(s, {}).get('name', s))
-    sets = ', '.join(f'«{s["name"]}»' for s in p['_sets'])
-    w = (' ВНИМАНИЕ: ' + '; '.join(p['_warn'])) if p.get('_warn') else ''
-    return (f'Постинг {n}: рилс «{nm(p["reel"])}» ({p["reel"]}); фото со съёмки - {p["photo"]}; '
-            f'первый слайд «Новинок» - ' + ' + '.join(f'«{nm(s)}»' for s in p['news_first']) + f'; наборы: {sets}; '
-            f'в подборке {len(p["selection"])} картин' + w)
+def post_inputs(lib, plan, kind):
+    if kind == 'selection':
+        products = [lib.available[sku] for sku in plan['selection']]
+        return captions.selection([painting_details(p) for p in products]), products
+    if kind == 'reel':
+        product = lib.available[plan['reel_sku']]
+        return captions.reel(painting_details(product)), [product]
+    first = plan['news_first']
+    kits = plan['_sets']
+    products = [lib.available[sku] for sku in dict.fromkeys([*first, *(sku for kit in kits for sku in kit['items'])])]
+    for product in products:
+        painting_details(product)
+    prices = [(1, plan['_first_set']['price'])] if plan['_first_set'] else []
+    prices += [(index, kit['price']) for index, kit in enumerate(kits, start=1 + bool(first))]
+    return captions.news(prices), products
+
+
+def build_posts(lib, plan, order, out, seed, date, previous, posts):
+    files, texts, selected = {}, {}, {}
+    issues = dict(plan['_issues'])
+    used = {sku for entry in posts.values() for sku in entry.get('accessories', [])}
+    for kind in order:
+        if kind in posts or kind in issues:
+            continue
+        try:
+            start, products = post_inputs(lib, plan, kind)
+            extras, winter = accessories.blocks(lib.available, products, previous, used, date)
+            text, skus = captions.with_products(kind, start, lib.available, extras, winter)
+            files.update(render(lib, plan, out, seed=seed, kind=kind))
+        except Exception as error:
+            issues[kind] = f'не вдалося підготувати пост ({error_detail(error)})'
+            print(f'{TYPES[kind]}: {error}', file=sys.stderr)
+            continue
+        texts[kind], selected[kind] = text, skus
+        used.update(skus)
+    return files, texts, selected, {kind: reason for kind, reason in issues.items() if kind not in posts}
+
+
+def row_record(plan):
+    return {key: value for key, value in plan.items() if not key.startswith('_') and key != 'cards'}
+
+
+def previous_accessories(state, day):
+    past = max((date for date, posts in state['posts'].items() if date < day and posts), default=None)
+    return {sku for post in state['posts'].get(past, {}).values() for sku in post.get('accessories', [])}
 
 
 def preview(n=5):
     lib = load_lib()
-    hist = load_history()
-    sim = copy.deepcopy(hist)
-    newest = None
+    history = load_history()
+    state = load_publication()
+    day = datetime.datetime.now(KYIV).date()
+    sim = planning_history(history, state, day.isoformat())
+    newest = sim[-1].get('order', [None])[-1] if sim else None
     if os.environ.get('IG_TOKEN'):
         from publish import IG
         newest = kind_of(IG(os.environ['IG_TOKEN']).latest())
-    rows, lines = [], []
+    output = Path(os.environ.get('PREVIEW_OUTPUT_DIR', P('preview')))
+    output.mkdir(parents=True, exist_ok=True)
+    previous = previous_accessories(state, day.isoformat())
+    rows, lines, inventory = [], [], []
+    print(f'Доступно: картин {len(lib.paintings)}, наборів {len(lib.sets)}, '
+          f'фото {len(lib.photos)}, відео {len(lib.reels)}, '
+          f'аксесуарів {sum(accessories.usable(lib.available, sku) for sku in accessories.ITEMS)}, '
+          f'зимових товарів {sum(accessories.usable(lib.available, sku) for sku in accessories.WINTER)}')
     for i in range(n):
-        p = make_plan(lib, sim)
-        files = render(lib, p, P('preview', f'p{i+1}'), seed=len(sim))
+        plan = make_plan(lib, sim)
+        out = output / f'p{i+1}'
         order = order_after(newest)
-        rows.append([files['selection'][0] if k == 'selection' else files['news'][0] if k == 'news' else files['cover']
-                     for k in reversed(order)])          # в ленте новейший пост слева
-        lines.append(describe(lib, p, i + 1) + '; порядок публикации: ' + ' → '.join(TYPES[k] for k in order))
-        newest = order[-1]
-        sim.append({k: v for k, v in p.items() if not k.startswith('_') and k != 'cards'})
-    grid(rows, P('preview', 'preview.jpg'))
-    open(P('preview', 'plan.txt'), 'w').write('\n'.join(lines) + '\n')
+        files, texts, selected, issues = build_posts(lib, plan, order, out, len(sim), day, previous, {})
+        for kind, caption in texts.items():
+            (out / f'{kind}.txt').write_text(caption + '\n', encoding='utf-8')
+        data = {'date': day.isoformat(), 'order': order, 'cards': plan['cards'], **row_record(plan),
+                'accessories': selected, 'issues': issues, 'warnings': plan['_warn'],
+                'slides': {kind: len(files.get(kind, [])) for kind in ('selection', 'news')}}
+        inventory.append(data)
+        if texts:
+            images = {'selection': next(iter(files.get('selection', [])), None),
+                      'news': next(iter(files.get('news', [])), None), 'reel': files.get('cover')}
+            rows.append([images[kind] for kind in reversed(order)])
+            newest = next(kind for kind in reversed(order) if kind in texts)
+            previous = {sku for skus in selected.values() for sku in skus}
+            sim.append(dict(row_record(plan), order=order))
+        lines.append(f"Ряд {i+1}: " + ' → '.join(TYPES[kind] for kind in order if kind in texts)
+                     + (f" | пропущено: {issues}" if issues else ''))
+        day += datetime.timedelta(days=CFG['every_days'])
+    if rows:
+        grid(rows, output / 'preview.jpg')
+    (output / 'plan.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    write_json(output / 'preview_details.json', inventory)
     print('\n'.join(lines))
 
 
 def grid(rows, out, w=360, h=480, gap=4):
     def cell(path):
+        if path is None:
+            return Image.new('RGB', (w, h), '#eeeeee')
         im = Image.open(path).convert('RGB'); r = max(w / im.width, h / im.height)
         im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1), Image.LANCZOS)
         x, y = (im.width - w) // 2, (im.height - h) // 2
@@ -124,7 +184,9 @@ def used_content(state, day, posts):
     }
     row = {}
     for kind, post in posts.items():
-        plan = state['prepared'][post.get('plan_date', day)]['record']
+        plan = post.get('content')
+        if plan is None:
+            plan = state['prepared'][post.get('plan_date', day)]['record']
         row.update({key: plan[key] for key in fields[kind] if key in plan})
     return row
 
@@ -149,41 +211,60 @@ def publication_step(subject, phase):
         raise
 
 
-def prepare_row(ig, history, state, day):
+def prepare_row(ig, history, state, day, posts):
+    previous_plan = state['prepared'].get(day, {})
     with publication_step('Увесь ряд', 'Не вдалося отримати останній пост з Instagram'):
-        order = order_after(kind_of(ig.latest()))
+        order = previous_plan.get('order') or order_after(kind_of(ig.latest()))
     with publication_step('Увесь ряд', 'Не вдалося завантажити каталог сайту або підібрати контент'):
-        lib = load_lib(report_error)
+        lib = load_lib()
         plan = make_plan(lib, history)
-    with publication_step('Увесь ряд', 'Не вдалося зібрати зображення або відео'):
-        out = P('posts', day)
-        files = render(lib, plan, out, seed=len(history))
-        texts = {'selection': captions.selection(),
-                 'news': captions.news(([(1, plan['_first_set']['price'])] if plan.get('_first_set') else []) +
-                                       [(i, s['price']) for i, s in enumerate(plan['_sets'], 2)]),
-                 'reel': captions.reel(lib.reel_info[plan['reel']])}
+    out = P('posts', day)
+    files, texts, selected, issues = build_posts(
+        lib, plan, order, out, len(history), datetime.date.fromisoformat(day),
+        previous_accessories(state, day), posts,
+    )
     with publication_step('Увесь ряд', 'Не вдалося зберегти матеріали або план публікації'):
-        commit(f'post {day}: media', [out])
-        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=P(), text=True).strip()
-        urls = {kind: [raw_url(path, revision) for path in files[kind]] for kind in ('selection', 'news')}
-        urls['reel'] = raw_url(files['reel'], revision)
-        urls['cover'] = raw_url(files['cover'], revision)
-        record = {key: value for key, value in plan.items() if not key.startswith('_') and key != 'cards'}
-        prepared = {'order': order, 'urls': urls, 'texts': texts, 'record': record}
+        urls = {}
+        if files:
+            paths = [path for kind in ('selection', 'news') for path in files.get(kind, [])]
+            if 'cover' in files:
+                paths.append(files['cover'])
+            commit(f'post {day}: media', paths)
+            revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=P(), text=True).strip()
+            urls = {kind: [raw_url(path, revision) for path in files[kind]]
+                    for kind in ('selection', 'news') if kind in files}
+            if 'reel' in files:
+                urls.update({kind: raw_url(files[kind], revision) for kind in ('reel', 'cover')})
+        # Preserve the metadata for posts published by older versions of the workflow.
+        for post in state['posts'].get(day, {}).values():
+            if 'content' not in post:
+                post['content'] = state['prepared'][post['plan_date']]['record']
+        prepared = {'order': order, 'urls': urls, 'texts': texts, 'record': row_record(plan),
+                    'accessories': selected, 'issue_notice': previous_plan.get('issue_notice')}
         state['prepared'][day] = prepared
         write_json(PUBLICATION, state)
         commit(f'post {day}: prepare row', [PUBLICATION])
-    return prepared
+    if issues and issues != prepared['issue_notice']:
+        descriptions = '\n'.join(f'{TYPES[kind]} — {reason}' for kind, reason in issues.items())
+        if send_report(f'Автопостинг: пропущено пости.\n{descriptions}\n{run_url()}'):
+            prepared['issue_notice'] = issues
+            with publication_step('Увесь ряд', 'Не вдалося зберегти позначку звіту'):
+                write_json(PUBLICATION, state)
+                commit(f'post {day}: record issue notice', [PUBLICATION])
+    return prepared, plan['_warn']
 
 
 def save_post(state, history, day, kind, media_id, published_at):
     actual_day = published_at.date().isoformat()
     posts = state['posts'].setdefault(actual_day, {})
+    prepared = state['prepared'][day]
     posts[kind] = {
         'date': actual_day,
         'id': media_id,
         'published_at': published_at.isoformat(),
         'plan_date': day,
+        'content': prepared['record'],
+        'accessories': prepared.get('accessories', {}).get(kind, []),
     }
     state.pop('inflight', None)
     paths = [PUBLICATION]
@@ -205,8 +286,6 @@ def recover_inflight(ig, state, history, day):
     phase = 'Не вдалося перевірити результат попередньої спроби в Instagram'
     with publication_step(TYPES[pending['kind']], phase):
         container_status = ig.container_status(pending['container'])
-        if container_status == 'FINISHED' and pending['plan_date'] == day:
-            return None
         if container_status in ('FINISHED', 'ERROR', 'EXPIRED'):
             del state['inflight']
             write_json(PUBLICATION, state)
@@ -223,7 +302,7 @@ def recover_inflight(ig, state, history, day):
         for media in ig.recent_media(30):
             stamp = datetime.datetime.fromisoformat(media['timestamp'].replace('+0000', '+00:00'))
             same_kind = media.get('media_product_type') == 'REELS' if kind == 'reel' else (
-                media.get('media_type') == 'CAROUSEL_ALBUM')
+                media.get('media_type') in ('CAROUSEL_ALBUM', 'IMAGE'))
             if stamp >= after and same_kind and (media.get('caption') or '').strip() == plan['texts'][kind].strip():
                 matches.append((media['id'], stamp.astimezone(KYIV)))
         if len(matches) != 1:
@@ -241,8 +320,12 @@ def create_container(ig, state, day, kind, urls, texts):
         return pending['container']
     for url in [urls['reel'], urls['cover']] if kind == 'reel' else urls[kind]:
         wait_public(url)
-    container = (ig.prepare_reel(urls['reel'], urls['cover'], texts[kind]) if kind == 'reel'
-                 else ig.prepare_carousel(urls[kind], texts[kind]))
+    if kind == 'reel':
+        container = ig.prepare_reel(urls['reel'], urls['cover'], texts[kind])
+    elif len(urls[kind]) == 1:
+        container = ig.prepare_photo(urls[kind][0], texts[kind])
+    else:
+        container = ig.prepare_carousel(urls[kind], texts[kind])
     state['inflight'] = {
         'plan_date': day, 'kind': kind, 'container': container,
         'requested_at': datetime.datetime.now(KYIV).isoformat(),
@@ -257,7 +340,10 @@ class UnknownPublicationResult(RuntimeError):
 
 
 def report_row(ig, order, posts, skipped):
-    count = len(order) - len(skipped)
+    order = [kind for kind in order if kind in posts]
+    count = sum(kind not in skipped for kind in order)
+    if not count:
+        return
     title = f'Автопостинг: вийшло {count} ' + ('пост' if count == 1 else 'пости')
     lines = [title]
     if skipped:
@@ -314,9 +400,7 @@ def run():
     if not force and not day_is_due(state, history, day, CFG['every_days']):
         return
 
-    prepared = state['prepared'].get(day)
-    if prepared is None:
-        prepared = prepare_row(ig, planning_history(history, state, day), state, day)
+    prepared, warnings = prepare_row(ig, planning_history(history, state, day), state, day, posts)
     urls, texts = prepared['urls'], prepared['texts']
     skipped = []
     last_post = max((post['published_at'] for post in posts.values() if 'published_at' in post), default=None)
@@ -325,6 +409,8 @@ def run():
         if kind in posts:
             if kind != recovered:
                 skipped.append(kind)
+            continue
+        if kind not in texts:
             continue
         if last_post:
             elapsed = (datetime.datetime.now(KYIV) - last_post).total_seconds()
@@ -345,6 +431,8 @@ def run():
                 raise PublicationDateChanged()
         posts[kind] = {'id': media_id}
         print('опубліковано', TYPES[kind], media_id)
+        if kind == 'reel' and warnings:
+            send_report('\n'.join([*warnings, run_url()]))
     report_row(ig, prepared['order'], posts, skipped)
 
 

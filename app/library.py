@@ -1,175 +1,193 @@
-"""Всё, из чего собираются посты: каталог сайта, картины, рилсы, фото со съёмки, шаблоны."""
-import json, os, re, urllib.request
+"""Fresh site products, local media and image templates."""
+import os
+from io import BytesIO
+import re
+import urllib.request
+from pathlib import Path
+
 from PIL import Image
+
 import palette
+from posting_state import read_json, write_json
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-P = lambda *a: os.path.join(ROOT, *a)
+
+ROOT = Path(__file__).resolve().parent.parent
+MEDIA_ROOT = Path(os.environ.get('AUTOPOST_LIBRARY_DIR', ROOT / 'library'))
+
+
+def P(*parts):
+    if parts and parts[0] == 'library':
+        return str(MEDIA_ROOT.joinpath(*parts[1:]))
+    return str(ROOT.joinpath(*parts))
+
+CACHE = Path(os.environ.get('AUTOPOST_CACHE_DIR', P('cache')))
 H = {'User-Agent': 'Mozilla/5.0 (compatible; autopost-bot)'}
-
-ROUND_RE = re.compile(r'^ABN-\d{3}[KB]$')
-RECT_RE = re.compile(r'^ABN-\d{4}$')
-
-
-def norm_sku(s):
-    s, _, var = s.partition('_v')
-    return _norm(s) + ('_v' + var if var else '')
+ARTICUL = re.compile(r'^ABN-\d{3}[KB]$|^ABN-\d{4}$')
+VARIANT = re.compile(r'(?:[_ -]+V(\d+)|\s*\(V(\d+)\))$', re.IGNORECASE)
+PAINTING_CATEGORY = 'kartyny-za-nomeramy'
+SET_CATEGORY = 'nabory-kartyn'
 
 
-def _norm(s):
-    s = s.strip().upper().replace('К', 'K').replace('В', 'B')   # кириллица в именах файлов
-    if not s.startswith('ABN-'):
-        s = 'ABN-' + s
-    return s
+def media_id(stem):
+    match = VARIANT.search(stem)
+    suffix = f'_v{next(x for x in match.groups() if x)}' if match else ''
+    base = stem[:match.start()] if match else stem
+    base = base.strip().upper().replace('К', 'K').replace('В', 'B')
+    return (base if base.startswith('ABN-') else 'ABN-' + base) + suffix
 
 
 def sku_of(item_id):
     return item_id.split('_v')[0]
 
 
-def shape_of(p):
-    a = p.get('articul') or ''
-    if ROUND_RE.match(a) and (p.get('size') or '').startswith('40x40'):
+def available(product):
+    stock = product.get('availableForSale')
+    return type(stock) in (int, float) and stock > 0
+
+
+def price_of(product):
+    sale = product.get('discountPrice')
+    return sale if sale is not None else product.get('price')
+
+
+def dimensions(size):
+    if not isinstance(size, str):
+        return ()
+    return tuple(int(n) for n in re.findall(r'\d+', size))
+
+
+def shape_of(product):
+    size = product.get('size') or ''
+    dims = dimensions(size)
+    if not dims:
+        return None
+    if size.lower().startswith('d') or any(
+        c.endswith('/kruhli-kartyny') for c in product.get('categories') or []
+    ):
         return 'round'
-    if RECT_RE.match(a) and (p.get('size') or '').startswith('40x50'):
-        return 'rect'
-    return None
+    return 'rect' if len(dims) >= 2 else None
+
+
+def first_image(product):
+    images = (product.get('gallery') or {}).get('images') or []
+    return images[0] if images else None
+
+
+class ProductDataError(RuntimeError):
+    def __init__(self, sku, missing):
+        self.report_detail = f'{sku}: бракує даних сайту ({", ".join(missing)})'
+        super().__init__(self.report_detail)
+
+
+def display_size(product):
+    values = dimensions(product.get('size'))
+    shape = shape_of(product)
+    if shape == 'round':
+        return f'd{values[0]} см'
+    if shape == 'rect':
+        return f'{values[0]}х{values[1]} см'
+    raise ProductDataError(product['articul'], ['розмір'])
+
+
+def painting_details(product):
+    name = (product.get('name') or {}).get('ua')
+    price = price_of(product)
+    size = product.get('size')
+    missing = [label for label, good in (
+        ('назва', bool(name)), ('розмір', bool(dimensions(size))),
+        ('ціна', type(price) in (int, float)), ('наявність', available(product)),
+    ) if not good]
+    if missing:
+        raise ProductDataError(product['articul'], missing)
+    return {'name': name, 'size': display_size(product), 'price': price}
 
 
 class Library:
-    def __init__(self, catalog, sets, offline=False, on_error=None):
-        self.offline = offline
-        self.on_error = on_error
-        self._raw_sets = sets
+    def __init__(self, catalog):
         self.products = {p['articul']: p for p in catalog if p.get('articul')}
-        self.paintings = {}
-        for a, p in self.products.items():
-            sh = shape_of(p)
-            imgs = ((p.get('gallery') or {}).get('images') or [])
-            if sh and imgs:
-                self.paintings[a] = {'sku': a, 'shape': sh, 'product': p, 'image': imgs[0],
-                                     'new': 'new' in (p.get('label') or {}),
-                                     'metallic': 'metallic' in (p.get('label') or {}),
-                                     'author': '@k_hryhorieva' in (p.get('name') or {}).get('ua', '')}
-        self.reels = {norm_sku(os.path.splitext(f)[0]): P('library', 'reels', f)
-                      for f in sorted(os.listdir(P('library', 'reels'))) if f.lower().endswith('.mp4')}
-        self.photos = {norm_sku(os.path.splitext(f)[0]): P('library', 'photos', f)
-                       for f in sorted(os.listdir(P('library', 'photos'))) if f.lower().endswith('.jpg')}
-        self.reel_info = {}
-        self.templates = json.load(open(P('library', 'templates', 'templates.json')))
-        self.feat = self._load_features()
-        self._resolve_reels()
-        self.sets = []
-        for s in self._raw_sets:
-            ks = [k['product']['articul'] for k in (s.get('kitProducts') or []) if k.get('product')]
-            shapes = {self.paintings[k]['shape'] for k in ks if k in self.paintings}
-            if len(ks) in (2, 3) and all(k in self.paintings for k in ks) and len(shapes) == 1:
-                self.sets.append({'sku': s['articul'], 'name': s['name']['ua'], 'price': s.get('discountPrice') or s['price'],
-                                  'items': ks, 'shape': shapes.pop()})
+        self.available = {sku: p for sku, p in self.products.items() if available(p)}
+        self.photos = self._media('photos', ('.jpg', '.jpeg', '.png'))
+        self.reels = self._media('reels', ('.mp4', '.mov'))
+        self.templates = read_json(MEDIA_ROOT / 'templates' / 'templates.json', {})
+        self.sources = read_json(CACHE / 'art_sources.json', {})
+        self.feat = read_json(CACHE / 'features.json', {})
+        feature_sources = self.feat.pop('_site_sources', {})
+        self.image_errors = set()
 
-    # --- картинки картин ---
-    def art_path(self, sku):
-        return P('cache', 'art', sku + '.jpg')
+        owned = {sku for sku, p in self.available.items() if ARTICUL.fullmatch(sku)
+                 and p.get('kind') == 'single' and any(
+                     c == PAINTING_CATEGORY or c.startswith(PAINTING_CATEGORY + '/')
+                     for c in p.get('categories') or [])}
+        needed = owned | {sku_of(asset) for asset in (*self.photos, *self.reels)}
+        for sku in sorted(needed):
+            try:
+                url = first_image(self.available[sku])
+                if feature_sources.get(sku) != url or sku not in self.feat:
+                    self.feat[sku] = palette.features(self.art(sku))
+                    feature_sources[sku] = url
+            except (OSError, ValueError, ProductDataError) as error:
+                self.image_errors.add(sku)
+                self.feat.pop(sku, None)
+                feature_sources.pop(sku, None)
+                print(f'Фото сайту {sku}: {error}')
+        write_json(CACHE / 'features.json', dict(self.feat, _site_sources=feature_sources))
+        self.paintings = {
+            sku: {'product': self.available[sku], 'shape': shape_of(self.available[sku]),
+                  'metallic': 'metallic' in (self.available[sku].get('label') or {}),
+                  'new': 'new' in (self.available[sku].get('label') or {})}
+            for sku in sorted(owned)
+            if sku not in self.image_errors and shape_of(self.available[sku])
+        }
+        self.sets = self._sets()
+
+    def _media(self, folder, extensions):
+        files = sorted((MEDIA_ROOT / folder).iterdir())
+        return {media_id(file.stem): str(file) for file in files
+                if file.suffix.lower() in extensions and sku_of(media_id(file.stem)) in self.available}
+
+    def _sets(self):
+        result = []
+        for product in self.available.values():
+            if product.get('kind') != 'kit' or not any(
+                category == SET_CATEGORY or category.startswith(SET_CATEGORY + '/')
+                for category in product.get('categories') or []
+            ):
+                continue
+            parts = product.get('kitProducts') or []
+            items = [(part.get('product') or {}).get('articul') for part in parts]
+            price = price_of(product)
+            name = (product.get('name') or {}).get('ua')
+            if not name or type(price) not in (int, float):
+                continue
+            if not parts:
+                if first_image(product):
+                    result.append({'sku': product['articul'], 'name': name, 'price': price,
+                                   'items': [], 'shape': None})
+                continue
+            if len(items) not in (2, 3) or not all(sku in self.paintings for sku in items):
+                continue
+            shapes = {self.paintings[sku]['shape'] for sku in items}
+            if len(shapes) == 1:
+                result.append({'sku': product['articul'], 'name': name, 'price': price,
+                               'items': items, 'shape': shapes.pop()})
+        return result
 
     def art(self, sku):
-        path = self.art_path(sku)
-        if not os.path.exists(path):
-            if self.offline:
-                raise FileNotFoundError(path)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with urllib.request.urlopen(urllib.request.Request(self.paintings[sku]['image'], headers=H), timeout=60) as r:
-                data = r.read()
-            open(path, 'wb').write(data)
-        return Image.open(path).convert('RGB')
-
-    def _load_features(self):
-        path = P('cache', 'features.json')
-        feat = json.load(open(path)) if os.path.exists(path) else {}
-        changed = False
-        for sku in list(self.paintings):
-            if sku not in feat:
-                try:
-                    feat[sku] = palette.features(self.art(sku)); changed = True
-                except Exception as e:
-                    print('нет картинки', sku, e); self.paintings.pop(sku)
-                    if self.on_error:
-                        self.on_error('Увесь ряд', f'Не вдалося підготувати фото картини {sku}', e)
-        for sku, f in self.photos.items():
-            key = 'photo:' + sku
-            if key not in feat:
-                feat[key] = palette.features(Image.open(f)); changed = True
-        if changed:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            json.dump(feat, open(path, 'w'))
-        return feat
-
-    # --- данные для подписи рилса: название, размер, цена ---
-    def _resolve_reels(self):
-        import collections, urllib.parse
-        self.sitniks = {}
-        sp = P('cache', 'sitniks.json')
-        key = os.environ.get('SITNIKS_API_KEY', '').strip()
-        if key and not self.offline:
-            try:
-                import sitniks
-                self.sitniks = sitniks.fetch_index(key)
-                json.dump(self.sitniks, open(sp, 'w'), ensure_ascii=False)
-            except Exception as e:
-                print('Sitniks недоступен:', e)
-                if self.on_error:
-                    self.on_error('Рилс', 'Sitniks недоступний, використовую резервні дані', e)
-        if not self.sitniks and os.path.exists(sp):
-            self.sitniks = json.load(open(sp))
-        manual_p = P('library', 'reels', 'info.json')
-        manual = json.load(open(manual_p)) if os.path.exists(manual_p) else {}
-        typical = {}
-        for sh in ('round', 'rect'):
-            prices = [p['product'].get('discountPrice') or p['product']['price'] for p in self.paintings.values() if p['shape'] == sh]
-            typical[sh] = collections.Counter(prices).most_common(1)[0][0] if prices else None
-        for rid in self.reels:
-            sku = sku_of(rid)
-            sh = 'round' if ROUND_RE.match(sku) else 'rect' if RECT_RE.match(sku) else None
-            size = 'd40' if sh == 'round' else '40*50'
-            if sku in manual:
-                self.reel_info[rid] = dict({'size': size, 'price': typical.get(sh)}, **manual[sku]); continue
-            sk = self.sitniks.get(sku)
-            if sku not in self.products and sk and sk.get('name') and sk.get('price'):
-                self.reel_info[rid] = {'name': sk['name'], 'size': size, 'price': sk['price'], 'in_stock': False, 'source': 'sitniks'}
-                continue
-            if sku in self.products:
-                p = self.products[sku]
-                self.reel_info[rid] = {'name': p['name']['ua'], 'size': size, 'price': p.get('discountPrice') or p['price'], 'in_stock': True}
-                continue
-            # нет в наличии: название берём у премиум-набора той же картины (артикул + P)
-            name = None
-            if not self.offline:
-                try:
-                    u = 'https://api.artbynumbers.com.ua/api/server/products?' + urllib.parse.urlencode({'search': sku})
-                    with urllib.request.urlopen(urllib.request.Request(u, headers=dict(H, Accept='application/json')), timeout=40) as r:
-                        for x in json.load(r):
-                            if x.get('articul') in (sku, sku + 'P'):
-                                name = re.sub(r'^Premium\s+набір\s+', '', x['name']['ua'], flags=re.I); break
-                except Exception as e:
-                    print('поиск', sku, e)
-                    if self.on_error:
-                        self.on_error('Рилс', f'Сайт не повернув дані для картини {sku}', e)
-            if name and typical.get(sh):
-                self.reel_info[rid] = {'name': name, 'size': size, 'price': typical[sh], 'in_stock': False}
-            else:
-                print('рилс', rid, 'пропущен: не нашёл название или цену; можно задать вручную в library/reels/info.json')
-        # цвет рилса: по последнему кадру видео
-        from cover import cover_frame
-        changed = False
-        for sku in self.reel_info:   # здесь sku = id файла рилса
-            key = 'reel:' + sku
-            if key not in self.feat:
-                tmp = P('cache', 'reel_' + sku + '.jpg')
-                try:
-                    cover_frame(self.reels[sku], tmp)
-                    self.feat[key] = palette.features(Image.open(tmp)); changed = True
-                except Exception as e:
-                    print('кадр', sku, e)
-                    if self.on_error:
-                        self.on_error('Рилс', f'Не вдалося отримати кадр для {sku}', e)
-        if changed:
-            json.dump(self.feat, open(P('cache', 'features.json'), 'w'))
+        url = first_image(self.available[sku])
+        if not url:
+            raise ProductDataError(sku, ['перше фото'])
+        path = CACHE / 'art' / (sku + '.jpg')
+        if self.sources.get(sku) != url or not path.is_file():
+            with urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=30) as response:
+                data = response.read()
+            with Image.open(BytesIO(data)) as source:
+                image = source.convert('RGB')
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix('.tmp')
+            image.save(temporary, format='JPEG', quality=96)
+            temporary.replace(path)
+            self.sources[sku] = url
+            write_json(CACHE / 'art_sources.json', self.sources)
+            return image
+        with Image.open(path) as source:
+            return source.convert('RGB')

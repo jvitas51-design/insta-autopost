@@ -1,10 +1,10 @@
 """Сборка картинок для постинга по плану."""
 import os
-from PIL import Image
+from PIL import Image, ImageOps
 from compose import render_template
 from cover import cover_frame
 from planner import interior_kinds, fits_grid
-from library import P
+from library import P, display_size
 import headers
 
 
@@ -30,41 +30,70 @@ def center_crop(img, slots, width_share=None, cy_share=0.42):
     return img.crop((left, top, left + S, top + S))
 
 
-def render(lib, plan, outdir, seed=0):
+def render(lib, plan, outdir, seed=0, kind=None):
     os.makedirs(outdir, exist_ok=True)
-    files = {'selection': [], 'news': [], 'reel': None, 'cover': None}
-    # подборка: фото со съёмки + карточки
-    ph = Image.open(lib.photos[plan['photo']]).convert('RGB').resize((1080, 1080), Image.LANCZOS)
-    f = os.path.join(outdir, 'sel_00.jpg'); ph.save(f, quality=92); files['selection'].append(f)
+    files = {}
+    if kind in (None, 'selection') and plan['photo'] and plan['cards']:
+        files['selection'] = render_selection(lib, plan, outdir, seed)
+    if kind in (None, 'news') and (plan['news_first'] or plan['_sets']):
+        files['news'] = render_news(lib, plan, outdir, seed)
+    if kind in (None, 'reel') and plan['reel']:
+        files['reel'] = lib.reels[plan['reel']]
+        files['cover'] = os.path.join(outdir, 'reel_cover.jpg')
+        cover_frame(files['reel'], files['cover'])
+    return files
+
+
+def render_selection(lib, plan, outdir, seed):
+    with Image.open(lib.photos[plan['photo']]) as source:
+        photo = source.convert('RGB').resize((1080, 1080), Image.LANCZOS)
+    path = os.path.join(outdir, 'sel_00.jpg')
+    photo.save(path, quality=92)
+    files = [path]
     cards = lib.templates['cards']
     used = {}
     for i, pair in enumerate(plan['cards'], 1):
-        sh = lib.paintings[pair[0]]['shape']
-        names = [n for n, t in cards.items() if t['slots'][0][0] == sh]
-        name = names[(seed + used.get(sh, 0)) % len(names)]; used[sh] = used.get(sh, 0) + 1
-        img, slots = _tpl(lib, 'cards', name)
-        out = render_template(img, slots, [lib.art(s) for s in pair])
-        headers.apply(out, sh, [(lib.paintings[s]['metallic'], lib.paintings[s]['author']) for s in pair])
-        f = os.path.join(outdir, f'sel_{i:02d}.jpg'); out.save(f, quality=92); files['selection'].append(f)
-    # новинки
+        shape = lib.paintings[pair[0]]['shape']
+        names = [name for name, template in cards.items() if template['slots'][0][0] == shape]
+        name = names[(seed + used.get(shape, 0)) % len(names)]
+        used[shape] = used.get(shape, 0) + 1
+        image, slots = _tpl(lib, 'cards', name)
+        card = render_template(image, slots, [lib.art(sku) for sku in pair])
+        headers.apply(card, shape, [(lib.paintings[sku]['metallic'], display_size(lib.available[sku]), number)
+                                    for number, sku in enumerate(pair, start=2 * i - 1)])
+        path = os.path.join(outdir, f'sel_{i:02d}.jpg')
+        card.save(path, quality=92)
+        files.append(path)
+    return files
+
+
+def render_news(lib, plan, outdir, seed):
     kinds = interior_kinds(lib)
-    fset = plan.get('_first_set')
-    items = fset['items'] if fset else [plan['news_first'][0]]
-    sh = lib.paintings[items[0]]['shape']
-    fits = [n for n in kinds[(len(items), sh)] if fits_grid(lib.templates['interiors'][n])]
-    name = fits[seed % len(fits)]
-    img, slots = _tpl(lib, 'interiors', name)
-    out = center_crop(render_template(img, slots, [lib.art(s) for s in items]), slots).resize((1440, 1440), Image.LANCZOS)
-    f = os.path.join(outdir, 'news_01.jpg'); out.save(f, quality=92); files['news'].append(f)
-    cnt = {}
-    for i, st in enumerate(plan['_sets'], 2):
-        k = (len(st['items']), st['shape']); names = kinds[k]
-        name = names[(seed + cnt.get(k, 0)) % len(names)]; cnt[k] = cnt.get(k, 0) + 1
-        img, slots = _tpl(lib, 'interiors', name)
-        out = render_template(img, slots, [lib.art(s) for s in st['items']]).resize((1440, 1440), Image.LANCZOS)
-        f = os.path.join(outdir, f'news_{i:02d}.jpg'); out.save(f, quality=92); files['news'].append(f)
-    # рилс
-    files['reel'] = lib.reels[plan['reel']]
-    files['cover'] = os.path.join(outdir, 'reel_cover.jpg')
-    cover_frame(files['reel'], files['cover'])
+    files = []
+    first = plan['news_first']
+    if first:
+        shape = lib.paintings[first[0]]['shape']
+        fits = [name for name in kinds[(len(first), shape)]
+                if fits_grid(lib.templates['interiors'][name])]
+        name = fits[seed % len(fits)]
+        image, slots = _tpl(lib, 'interiors', name)
+        image = center_crop(render_template(image, slots, [lib.art(sku) for sku in first]), slots)
+        path = os.path.join(outdir, 'news_01.jpg')
+        image.resize((1440, 1440), Image.LANCZOS).save(path, quality=92)
+        files.append(path)
+    count = {}
+    for i, entry in enumerate(plan['_sets'], start=len(files) + 1):
+        items = entry['items']
+        if items:
+            key = (len(items), entry['shape'])
+            names = kinds[key]
+            name = names[(seed + count.get(key, 0)) % len(names)]
+            count[key] = count.get(key, 0) + 1
+            image, slots = _tpl(lib, 'interiors', name)
+            image = render_template(image, slots, [lib.art(sku) for sku in items])
+        else:
+            image = ImageOps.fit(lib.art(entry['sku']), (1440, 1440), Image.LANCZOS)
+        path = os.path.join(outdir, f'news_{i:02d}.jpg')
+        image.resize((1440, 1440), Image.LANCZOS).save(path, quality=92)
+        files.append(path)
     return files

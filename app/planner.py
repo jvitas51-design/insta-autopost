@@ -1,130 +1,181 @@
-"""Выбор содержимого для одного постинга (ряд из 3 постов) по правилам магазина."""
+"""Choose the publication content using the existing palette and rotation rules."""
 import palette
 from library import sku_of
 
-MIN_GAP = 4            # рилс, фото со съёмки и первая картина «Новинок» не повторяются 4 постинга подряд
-NEWS_SLIDES = 10       # 1 одиночная картина + до 9 наборов
-SELECTION_CARDS = 9    # фото со съёмки + до 9 слайдов-карточек по 2 картины
-GRID_CROP = 0.125      # сетка на телефоне показывает центральные 3:4 квадрата
+MIN_GAP = 4
+NEWS_SLIDES = 10
+SELECTION_CARDS = 9
+GRID_CROP = 0.125
 
 
 def recent(history, key, n=MIN_GAP):
     out = set()
-    for h in history[-n:]:
-        v = h.get(key)
-        out.update(v if isinstance(v, list) else [v])
+    for record in history[-n:]:
+        value = record.get(key)
+        out.update(value if isinstance(value, list) else [value])
     return out
 
 
 def last_used(history, key, value):
     for i in range(len(history) - 1, -1, -1):
-        v = history[i].get(key)
-        if value == v or (isinstance(v, list) and value in v):
+        previous = history[i].get(key)
+        if value == previous or (isinstance(previous, list) and value in previous):
             return len(history) - i
     return 10 ** 6
 
 
 def interior_kinds(lib):
     kinds = {}
-    for name, t in lib.templates['interiors'].items():
-        if t.get('disabled'):
+    for name, template in lib.templates['interiors'].items():
+        if template.get('disabled'):
             continue
-        shapes = {s[0] for s in t['slots']}
-        if len(shapes) != 1:
-            continue
-        kinds.setdefault((len(t['slots']), shapes.pop()), []).append(name)
+        shapes = {slot[0] for slot in template['slots']}
+        if len(shapes) == 1:
+            kinds.setdefault((len(template['slots']), shapes.pop()), []).append(name)
     return kinds
 
 
-def fits_grid(t, size=None):
-    size = size or t.get('size', [2048])[0]
-    l, r = size * (GRID_CROP + 0.02), size * (1 - GRID_CROP - 0.02)
-    return all(s[1][0] >= l and s[1][2] <= r for s in t['slots'])
+def fits_grid(template, size=None):
+    size = size or template.get('size', [2048])[0]
+    left, right = size * (GRID_CROP + 0.02), size * (1 - GRID_CROP - 0.02)
+    return all(slot[1][0] >= left and slot[1][2] <= right for slot in template['slots'])
 
 
 def plan(lib, history):
-    F = lib.feat
-    pool = lib.paintings
-    # 1. рилс: дольше всех не выходивший, товар есть в каталоге
-    warn = []
-    valid = [s for s in lib.reel_info if 'reel:' + s in F]
-    if not valid:
-        raise RuntimeError('нет ни одного рилса с названием и ценой')
-    # картины, видимые в сетке в 2 соседних рядах, не повторяем ни в какой роли
-    seen = set().union(*[recent(history, k, 2) for k in ('reel_sku', 'photo_sku', 'news_first')]) if history else set()
-    reels = [s for s in valid if s not in recent(history, 'reel') and sku_of(s) not in recent(history, 'reel_sku') and sku_of(s) not in seen]
-    if not reels:
-        reels = [s for s in valid if s not in recent(history, 'reel') and sku_of(s) not in recent(history, 'reel_sku')]
-    if not reels:
-        reels = valid; warn.append('рилсов мало: пришлось повторить раньше, чем через %d постинга' % MIN_GAP)
-    # из рилсов, которые дольше всего не выходили, берём тот, к которому лучше всего подбираются по цвету
-    # фото со съёмки и первый слайд «Новинок» — именно эти 3 картинки стоят рядом в сетке
-    top = max(min(last_used(history, 'reel', s), 50) for s in reels)
-    tier = [s for s in reels if min(last_used(history, 'reel', s), 50) >= top - 1]
-    _c = lambda item, kind: F.get(sku_of(item)) or F[kind + ':' + item]
-    def row_fit(r):
-        rc = [_c(r, 'reel')]
-        ph = sorted(palette.group_distance(rc, _c(s, 'photo')) for s in lib.photos
-                    if sku_of(s) != sku_of(r) and sku_of(s) not in seen and s not in recent(history, 'photo'))
-        nf = sorted(palette.group_distance(rc, F[s]) for s in pool if s != sku_of(r) and s not in seen)
-        return (ph[0] if ph else 1) + (nf[0] if nf else 1)
-    reel = min(tier, key=row_fit)
-    # цвет рилса и фото считаем по самой картине (ровная картинка с сайта), а не по кадру с фоном
-    col = lambda item, kind: F.get(sku_of(item)) or F[kind + ':' + item]
-    anchor = [col(reel, 'reel')]
-    # 2. фото со съёмки: другая картина, ближе всего по цвету к рилсу
-    photos = [s for s in lib.photos if sku_of(s) != sku_of(reel) and s not in recent(history, 'photo')
-              and sku_of(s) not in recent(history, 'photo_sku') and sku_of(s) not in seen]
-    if not photos:
-        photos = [s for s in lib.photos if sku_of(s) != sku_of(reel)]
-        warn.append('фото со съёмки мало: пришлось повторить раньше, чем через %d постинга' % MIN_GAP)
-    if not photos:
-        raise RuntimeError('нет фото со съёмки')
-    photo = min(photos, key=lambda s: palette.group_distance(anchor, col(s, 'photo')) - 0.003 * min(last_used(history, 'photo', s), 20))
-    anchor.append(col(photo, 'photo'))
-    busy = {sku_of(reel), sku_of(photo)}
-    kinds = interior_kinds(lib)
-    dist = lambda items: sum(palette.group_distance(anchor, F[i]) for i in items) / len(items)
-    # 3. «Новинки», первый слайд: то 1 картина, то набор из 2 — чередуем; интерьер целиком виден в сетке
-    fit = lambda n, sh: any(fits_grid(lib.templates['interiors'][t]) for t in kinds.get((n, sh), []))
-    prev_n = len(history[-1].get('news_first') or []) if history and isinstance(history[-1].get('news_first'), list) else 1
-    want_first = 2 if prev_n == 1 else 1
-    free = lambda items: not (set(items) & (busy | seen | recent(history, 'news_first')))
-    singles = [[s] for s, p in pool.items() if fit(1, p['shape']) and free([s])]
-    duos = [st for st in lib.sets if len(st['items']) == 2 and fit(2, st['shape']) and free(st['items'])]
-    first_set = None
-    if want_first == 2 and duos:
-        first_set = min(duos, key=lambda st: dist(st['items']))
-        first = list(first_set['items'])
+    features, pool = lib.feat, lib.paintings
+    issues, warnings = {}, []
+    seen = set().union(*(recent(history, key, 2) for key in ('reel_sku', 'photo_sku', 'news_first')))
+    valid = [asset for asset in lib.reels if sku_of(asset) in features]
+    shapes = {shape: {sku for sku in pool if pool[sku]['shape'] == shape} for shape in ('round', 'rect')}
+
+    def can_pair(asset, excluded):
+        sku = sku_of(asset)
+        return sku in pool and bool(shapes[pool[sku]['shape']] - {sku, excluded})
+
+    def colour(asset):
+        return features[sku_of(asset)]
+
+    def row_fit(asset):
+        reel_colour = [colour(asset)]
+        photos = [palette.group_distance(reel_colour, colour(photo)) for photo in lib.photos
+                  if sku_of(photo) != sku_of(asset) and sku_of(photo) not in seen
+                  and photo not in recent(history, 'photo') and can_pair(photo, sku_of(asset))]
+        news = [palette.group_distance(reel_colour, features[sku]) for sku in pool
+                if sku != sku_of(asset) and sku not in seen]
+        return min(photos, default=1) + min(news, default=1)
+
+    reel = None
+    if valid:
+        fresh = [asset for asset in valid if asset not in recent(history, 'reel')
+                 and sku_of(asset) not in recent(history, 'reel_sku')]
+        eligible = [asset for asset in fresh if sku_of(asset) not in seen] or fresh
+        if eligible:
+            oldest = max(min(last_used(history, 'reel', asset), 50) for asset in eligible)
+            tier = [asset for asset in eligible if min(last_used(history, 'reel', asset), 50) >= oldest - 1]
+        else:
+            oldest = max(last_used(history, 'reel_sku', sku_of(asset)) for asset in valid)
+            tier = [asset for asset in valid if last_used(history, 'reel_sku', sku_of(asset)) == oldest]
+            warnings.append('Для рілса немає доступного відео поза останніми 4 публікаціями. Обрано картину, яка виходила найдавніше.')
+        reel = min(tier, key=row_fit)
     else:
-        first = min(singles, key=lambda it: dist(it) - (0.1 if pool[it[0]]['new'] else 0))
-    busy |= set(first)
-    # 4. наборы: размеры чередуются 2-3-2-3 (после первого слайда из 1 картины начинаем с 2, после пары — с 3)
-    def set_score(st, used):
-        return dist(st['items']) + (0.3 if last_used(history, 'news_sets', st['sku']) <= 2 else 0) \
-            - (0.1 if any(pool[i]['new'] for i in st['items']) else 0) + 0.5 * len(used & set(st['items']))
+        issues['reel'] = 'немає доступного відео з даними картини на сайті'
+
+    reel_sku = sku_of(reel) if reel else None
+    anchor = [colour(reel)] if reel else []
+    possible = [asset for asset in lib.photos if sku_of(asset) != reel_sku and can_pair(asset, reel_sku)]
+    photos = [asset for asset in possible if asset not in recent(history, 'photo')
+              and sku_of(asset) not in recent(history, 'photo_sku') and sku_of(asset) not in seen]
+    if not photos:
+        photos = possible
+
+    def distance(colours, sku):
+        return palette.group_distance(colours, features[sku]) if colours else 0
+
+    photo = min(photos, key=lambda asset: distance(anchor, sku_of(asset)) -
+                0.003 * min(last_used(history, 'photo', asset), 20)) if photos else None
+    photo_sku = sku_of(photo) if photo else None
+    if photo:
+        anchor.append(colour(photo))
+    else:
+        issues['selection'] = 'немає доступного фото зі зйомки та іншої картини тієї ж форми для першої картки'
+
+    busy = {sku for sku in (reel_sku, photo_sku) if sku}
+    left_card = None
+    if photo_sku:
+        same_shape = shapes[pool[photo_sku]['shape']] - busy
+        partner = min(sorted(same_shape), key=lambda sku: distance([features[photo_sku]], sku)
+                      - 0.01 * min(last_used(history, 'selection', sku), 10))
+        left_card = [photo_sku, partner]
+
+    kinds = interior_kinds(lib)
+
+    def fit(count, shape):
+        return any(fits_grid(lib.templates['interiors'][name]) for name in kinds.get((count, shape), []))
+
+    def free(items):
+        return not (set(items) & (busy | seen | recent(history, 'news_first')))
+
+    def tones(items):
+        return sum(distance(anchor, sku) for sku in items) / len(items) if items else 0
+
+    previous_count = len(history[-1].get('news_first') or []) if history else 1
+    want_first = 2 if previous_count == 1 else 1
+    singles = [[sku] for sku, product in pool.items() if fit(1, product['shape']) and free([sku])]
+    duos = [entry for entry in lib.sets if len(entry['items']) == 2 and fit(2, entry['shape']) and free(entry['items'])]
+    first_set = None
+    first = []
+    if duos and (want_first == 2 or not singles):
+        first_set = min(duos, key=lambda entry: tones(entry['items']))
+        first = list(first_set['items'])
+    elif singles:
+        first = min(singles, key=lambda items: tones(items) - (0.1 if pool[items[0]]['new'] else 0))
+    busy.update(first)
+
+    def kit_score(entry, used):
+        return (tones(entry['items']) + (0.3 if last_used(history, 'news_sets', entry['sku']) <= 2 else 0)
+                - (0.1 if any(pool[sku]['new'] for sku in entry['items']) else 0)
+                + 0.5 * len(used & set(entry['items'])))
+
     chosen, used_items = [], set(busy)
     size = 3 if len(first) == 2 else 2
-    left = [st for st in lib.sets if (len(st['items']), st['shape']) in kinds and st is not first_set]
-    while left and len(chosen) < NEWS_SLIDES - 1:
-        pool_n = [st for st in left if len(st['items']) == size and not set(st['items']) <= used_items] or \
-                 [st for st in left if not set(st['items']) <= used_items]
-        if not pool_n:
+    left = [entry for entry in lib.sets if entry is not first_set
+            and (not entry['items'] or (len(entry['items']), entry['shape']) in kinds)]
+    while left and len(chosen) < NEWS_SLIDES - bool(first):
+        usable = [entry for entry in left
+                  if not entry['items'] or not set(entry['items']) <= used_items]
+        candidates = [entry for entry in usable if len(entry['items']) == size] or usable
+        if not candidates:
             break
-        st = min(pool_n, key=lambda s: set_score(s, used_items))
-        left.remove(st); chosen.append(st); used_items |= set(st['items'])
+        entry = min(candidates, key=lambda candidate: kit_score(candidate, used_items))
+        left.remove(entry)
+        chosen.append(entry)
+        used_items.update(entry['items'])
         size = 5 - size
-    # 5. «Оновлена підбірка»: пары одной формы, ближе всего к цвету фото
-    ph = [col(photo, 'photo')]
-    cand = sorted([s for s in pool if s not in busy], key=lambda s: palette.group_distance(ph, F[s]) - 0.01 * min(last_used(history, 'selection', s), 10))
-    def pairs(shape):
-        g = [s for s in cand if pool[s]['shape'] == shape]
-        return [[g[i], g[i + 1]] for i in range(0, len(g) - 1, 2)]
-    rp, qp = pairs('round'), pairs('rect')
+    if not first and not chosen:
+        issues['news'] = 'немає доступних картин або наборів для слайдів'
+
     cards = []
-    while len(cards) < SELECTION_CARDS and (rp or qp):
-        want = rp if (len(cards) % 2 == 0 and rp) or not qp else qp
-        cards.append(want.pop(0))
-    return {'reel': reel, 'photo': photo, 'reel_sku': sku_of(reel), 'photo_sku': sku_of(photo), 'news_first': first, 'news_sets': ([first_set['sku']] if first_set else []) + [s['sku'] for s in chosen],
-            'selection': [s for c in cards for s in c], 'cards': cards,
-            '_sets': chosen, '_first_set': first_set, '_warn': warn}
+    if left_card:
+        cards.append(left_card)
+        used = busy | set(left_card)
+        candidates = sorted((sku for sku in pool if sku not in used),
+                            key=lambda sku: distance([features[photo_sku]], sku)
+                            - 0.01 * min(last_used(history, 'selection', sku), 10))
+
+        def pairs(shape):
+            group = [sku for sku in candidates if pool[sku]['shape'] == shape]
+            return [[group[i], group[i + 1]] for i in range(0, len(group) - 1, 2)]
+
+        groups = {shape: pairs(shape) for shape in ('round', 'rect')}
+        alternate = {'round': 'rect', 'rect': 'round'}
+        wanted = alternate[pool[photo_sku]['shape']]
+        while len(cards) < SELECTION_CARDS:
+            bucket = groups[wanted] or groups[alternate[wanted]]
+            if not bucket:
+                break
+            cards.append(bucket.pop(0))
+            wanted = alternate[wanted]
+    return {'reel': reel, 'photo': photo, 'reel_sku': reel_sku, 'photo_sku': photo_sku,
+            'news_first': first, 'news_sets': ([first_set['sku']] if first_set else []) + [s['sku'] for s in chosen],
+            'selection': [sku for pair in cards for sku in pair], 'cards': cards,
+            '_sets': chosen, '_first_set': first_set, '_issues': issues, '_warn': warnings}
