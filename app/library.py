@@ -37,8 +37,9 @@ def shape_of(p):
 
 
 class Library:
-    def __init__(self, catalog, sets, offline=False):
+    def __init__(self, catalog, sets, offline=False, on_error=None):
         self.offline = offline
+        self.on_error = on_error
         self._raw_sets = sets
         self.products = {p['articul']: p for p in catalog if p.get('articul')}
         self.paintings = {}
@@ -91,6 +92,8 @@ class Library:
                     feat[sku] = palette.features(self.art(sku)); changed = True
                 except Exception as e:
                     print('нет картинки', sku, e); self.paintings.pop(sku)
+                    if self.on_error:
+                        self.on_error('Увесь ряд', f'Не вдалося підготувати фото картини {sku}', e)
         for sku, f in self.photos.items():
             key = 'photo:' + sku
             if key not in feat:
@@ -113,6 +116,8 @@ class Library:
                 json.dump(self.sitniks, open(sp, 'w'), ensure_ascii=False)
             except Exception as e:
                 print('Sitniks недоступен:', e)
+                if self.on_error:
+                    self.on_error('Рилс', 'Sitniks недоступний, використовую резервні дані', e)
         if not self.sitniks and os.path.exists(sp):
             self.sitniks = json.load(open(sp))
         manual_p = P('library', 'reels', 'info.json')
@@ -146,6 +151,8 @@ class Library:
                                 name = re.sub(r'^Premium\s+набір\s+', '', x['name']['ua'], flags=re.I); break
                 except Exception as e:
                     print('поиск', sku, e)
+                    if self.on_error:
+                        self.on_error('Рилс', f'Сайт не повернув дані для картини {sku}', e)
             if name and typical.get(sh):
                 self.reel_info[rid] = {'name': name, 'size': size, 'price': typical[sh], 'in_stock': False}
             else:
@@ -162,5 +169,7 @@ class Library:
                     self.feat[key] = palette.features(Image.open(tmp)); changed = True
                 except Exception as e:
                     print('кадр', sku, e)
+                    if self.on_error:
+                        self.on_error('Рилс', f'Не вдалося отримати кадр для {sku}', e)
         if changed:
             json.dump(self.feat, open(P('cache', 'features.json'), 'w'))

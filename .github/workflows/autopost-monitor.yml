@@ -1,0 +1,78 @@
+name: Контроль автопостингу
+on:
+  schedule:
+    - cron: '37 18 * * *'
+      timezone: Europe/Kyiv
+  workflow_run:
+    workflows: ['Автопостинг']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: autopost-monitor
+      cancel-in-progress: false
+    env:
+      TG_REPORT_BOT_TOKEN: ${{ secrets.TG_REPORT_BOT_TOKEN }}
+      TG_REPORT_CHAT_ID: ${{ secrets.TG_REPORT_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            /app/
+            /state/
+            /config.json
+          sparse-checkout-cone-mode: false
+      - run: python3 app/check_publication.py
+      - if: failure()
+        run: python3 app/report.py 'Збій під час перевірки публікацій'
+
+  run-failure:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      contains(fromJSON('["failure","timed_out","cancelled","startup_failure","stale","action_required"]'),
+        github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: /app/report.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Звіт про перерваний запуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          TG_REPORT_BOT_TOKEN: ${{ secrets.TG_REPORT_BOT_TOKEN }}
+          TG_REPORT_CHAT_ID: ${{ secrets.TG_REPORT_CHAT_ID }}
+        shell: bash
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" |
+            jq -e '[.jobs[].steps[]? | select(.name == "Звіт про збій" and .conclusion == "success")] | length > 0' >/dev/null; then
+            exit 0
+          fi
+          case "$RUN_CONCLUSION" in
+            timed_out) reason='Перевищено ліміт часу завдання GitHub Actions' ;;
+            cancelled) reason='Запуск GitHub Actions скасовано' ;;
+            action_required) reason='Запуск GitHub Actions очікує на підтвердження' ;;
+            *) reason='Запуск GitHub Actions перервався' ;;
+          esac
+          python3 app/report.py "$reason" "$RUN_URL"

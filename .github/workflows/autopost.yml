@@ -1,35 +1,77 @@
 name: Автопостинг
 on:
   schedule:
-    - cron: '7 7,9,11,13,15 * * *'   # GitHub запускает с опозданием; скрипт сам ждёт 18:00 по Киеву
-  push:
-    paths: ['triggers/post-now.txt']   # ручной запуск: изменить этот файл = опубликовать ряд сейчас
+    # Reserve launch after the external 18:00 dispatch, without waiting on the runner.
+    - cron: '17 18 * * *'
+      timezone: Europe/Kyiv
   workflow_dispatch:
     inputs:
-      force:
-        description: 'Опубликовать ряд прямо сейчас (1 = да)'
-        default: '0'
+      mode:
+        description: Режим публікації
+        type: choice
+        default: scheduled
+        options:
+          - scheduled
+          - force
+
 permissions:
   contents: write
-concurrency: autopost
+
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+
 jobs:
   run:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    env:
+      POST_MODE: ${{ inputs.mode || 'scheduled' }}
+      TG_REPORT_BOT_TOKEN: ${{ secrets.TG_REPORT_BOT_TOKEN }}
+      TG_REPORT_CHAT_ID: ${{ secrets.TG_REPORT_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            /app/
+            /state/
+            /config.json
+          sparse-checkout-cone-mode: false
+      - name: Перевірити день публікації
+        id: due
+        run: python3 app/check_publication.py due
+      - name: Завантажити файли для публікації
+        if: steps.due.outputs.due == 'true'
+        run: git sparse-checkout disable
       - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
-      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
-      - run: pip install -q -r requirements.txt
-      - run: python app/main.py run 2>&1 | tee logs/run.txt; exit ${PIPESTATUS[0]}
+        if: steps.due.outputs.due == 'true'
+        with:
+          python-version: '3.12'
+      - if: steps.due.outputs.due == 'true'
+        run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
+      - if: steps.due.outputs.due == 'true'
+        run: pip install -q -r requirements.txt
+      - name: Автопублікація
+        id: publish
+        if: steps.due.outputs.due == 'true'
+        run: python app/main.py run 2>&1 | tee logs/run.txt
         shell: bash
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN_AUTOPOSTING }}
           SITNIKS_API_KEY: ${{ secrets.SITNIKS_API_KEY }}
-          FORCE: ${{ github.event_name == 'push' && '1' || github.event.inputs.force || '0' }}
-      - if: always()
+      - name: Зберегти журнал і кеш
+        if: always() && (steps.publish.outcome == 'success' || steps.publish.outcome == 'failure')
+        env:
+          PYTHONPATH: app
         run: |
-          git config user.name autopost-bot; git config user.email autopost-bot@users.noreply.github.com
-          git pull -q --rebase || true
-          git add logs/run.txt cache && git commit -qm "log: run" && git push -q || true
+          python -c "from posting_state import commit; commit('log: run', ['logs/run.txt', 'cache'])"
+      - name: Звіт про збій
+        if: failure()
+        env:
+          ERROR_REPORTED: ${{ steps.publish.outputs.error_reported }}
+        run: |
+          if [ "$ERROR_REPORTED" != true ]; then
+            python3 app/report.py 'Завдання GitHub Actions завершилося з помилкою'
+          fi
