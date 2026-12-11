@@ -96,5 +96,11 @@
     ]
    }
   }
+ },
+ "inflight": {
+  "plan_date": "2026-12-11",
+  "kind": "selection",
+  "container": "18137283094832218",
+  "requested_at": "2026-12-11T19:14:17.081631+02:00"
  }
 }
