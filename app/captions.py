@@ -82,6 +82,27 @@ def news(set_slides):
 def reel(info):
     return REEL_HEAD.format(name=info['name'], size=info['size'], price=price_text(info['price']))
 
+def assortment(collages):
+    intro = (
+        'Підбірка картин за номерами, які є в наявності на сьогодні \U0001F60D '
+        'Гортайте колажі \u27A1\uFE0F і пишіть у дірект номер колажу і картини, '
+        'яка сподобалась \U0001F48C'
+    )
+    lines = []
+    for slide, collage in enumerate(collages, 1):
+        groups = {}
+        for number, painting in enumerate(collage.paintings, 1):
+            groups.setdefault(painting.pair, []).append(f'№{number}')
+        prefix = f'\U0001F3F7\uFE0F Колаж {slide}'
+        if len(groups) == 1:
+            (size, price), = groups
+            lines.append(f'{prefix} - {size} - {price_text(price)} грн')
+        else:
+            prices = '; '.join(f'{", ".join(numbers)} - {size} - {price_text(price)} грн'
+                               for (size, price), numbers in groups.items())
+            lines.append(f'{prefix}: {prices}')
+    return intro + '\n\n' + '\n'.join(lines)
+
 
 class CaptionLengthError(RuntimeError):
     report_detail = 'опис перевищує 2200 знаків навіть без основних аксесуарів'

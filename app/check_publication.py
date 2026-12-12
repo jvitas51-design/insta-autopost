@@ -4,8 +4,8 @@ import sys
 from datetime import datetime, timedelta
 
 from posting_state import (
-    ALERTS, HISTORY, KYIV, ROOT, TYPES, commit, day_is_due,
-    load_publication, published_on, read_json, write_json,
+    ALERTS, HISTORY, KYIV, ROOT, commit, day_is_due,
+    load_publication, published_on, read_json, row_complete, write_json,
 )
 from report import send_report
 
@@ -22,7 +22,7 @@ def check():
     day = check_date.isoformat()
     state = load_publication()
     history = read_json(HISTORY, [])
-    if TYPES.keys() <= published_on(state, history, day).keys():
+    if row_complete(published_on(state, history, day)):
         return
     if not day_is_due(state, history, day, cfg['every_days']):
         return
@@ -33,7 +33,7 @@ def check():
     alerts.append(day)
     write_json(ALERTS, alerts)
     commit(f'alert {day}: reserve notification', [ALERTS])
-    if TYPES.keys() <= published_on(load_publication(), read_json(HISTORY, []), day).keys():
+    if row_complete(published_on(load_publication(), read_json(HISTORY, []), day)):
         return
     message = 'Тривога: сьогодні пости не вийшли. Перевірте cron-job.org і ключ доступу GitHub.'
     if check_date != now.date():
@@ -47,7 +47,7 @@ def check_workflow():
     cfg = read_json(ROOT / 'config.json', {})
     state = load_publication()
     history = read_json(HISTORY, [])
-    complete = TYPES.keys() <= published_on(state, history, day).keys()
+    complete = row_complete(published_on(state, history, day))
     due = not complete and (
         os.environ.get('POST_MODE') == 'force' or
         (cfg['posting_enabled'] and now.hour >= cfg['post_hour'] and

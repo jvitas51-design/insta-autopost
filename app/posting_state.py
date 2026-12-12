@@ -11,7 +11,22 @@ KYIV = ZoneInfo('Europe/Kyiv')
 HISTORY = ROOT / 'state' / 'history.json'
 PUBLICATION = ROOT / 'state' / 'publication.json'
 ALERTS = ROOT / 'state' / 'publication_alerts.json'
-TYPES = {'selection': 'Оновлена підбірка', 'news': 'Новинки', 'reel': 'Рилс'}
+TYPES = {'selection': 'Оновлена підбірка', 'news': 'Новинки', 'reel': 'Рилс',
+         'assortment': 'Асортимент'}
+STANDARD_TYPES = {'selection', 'news', 'reel'}
+
+
+def row_complete(posts):
+    kinds = set(posts)
+    replacement = posts.get('assortment', {}).get('replaces')
+    if replacement in STANDARD_TYPES:
+        kinds.add(replacement)
+    return STANDARD_TYPES <= kinds
+
+
+def next_assortment_slot(count, ready):
+    return next((kind for offset, kind in enumerate(ready, 1)
+                 if (count + offset) % 18 in (4, 15)), None)
 
 
 def read_json(path, default):
@@ -38,6 +53,8 @@ def published_on(state, history, day):
         if row['date'] == day:
             posts.update({kind: {'id': media_id, 'date': day}
                           for kind, media_id in row.get('media', {}).items() if media_id})
+            if 'assortment' in posts:
+                posts['assortment']['replaces'] = row.get('assortment_replaces')
     posts.update(state['posts'].get(day, {}))
     return posts
 
@@ -45,7 +62,7 @@ def published_on(state, history, day):
 def latest_complete_day(state, history, before):
     dates = {row['date'] for row in history if row['date'] < before}
     dates.update(day for day, posts in state['posts'].items()
-                 if day < before and TYPES.keys() <= posts.keys())
+                 if day < before and row_complete(posts))
     return max(dates, default=None)
 
 
