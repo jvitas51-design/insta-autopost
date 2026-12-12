@@ -9,6 +9,10 @@ on:
         description: 'Зібрати одне прев’ю з каналу рілсів'
         type: boolean
         default: false
+      audit_reel_channel:
+        description: 'Звірити оригінали та дублікати відео без публікації'
+        type: boolean
+        default: false
       verify_instagram_upload:
         description: 'Перевірити пряме завантаження до FINISHED без публікації (тільки тестова гілка)'
         type: boolean
@@ -73,7 +77,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
+      - if: '!inputs.audit_reel_channel'
+        run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
       - run: pip install -q -r requirements.txt
       - name: Зібрати прев’ю без публікації
         id: telegram-preview
@@ -81,12 +86,18 @@ jobs:
           TG_READER_API_ID: ${{ secrets.TG_READER_API_ID }}
           TG_READER_API_HASH: ${{ secrets.TG_READER_API_HASH }}
           TG_READER_SESSION: ${{ secrets.TG_READER_SESSION }}
+          AUDIT_REEL_CHANNEL: ${{ inputs.audit_reel_channel }}
+          GH_TOKEN: ${{ inputs.audit_reel_channel && github.token || '' }}
           VERIFY_INSTAGRAM_UPLOAD: ${{ inputs.verify_instagram_upload }}
-          IG_TOKEN: ${{ inputs.verify_instagram_upload && github.ref == 'refs/heads/telegram-reels-preview' && secrets.IG_TOKEN_AUTOPOSTING || '' }}
+          IG_TOKEN: ${{ !inputs.audit_reel_channel && inputs.verify_instagram_upload && github.ref == 'refs/heads/telegram-reels-preview' && secrets.IG_TOKEN_AUTOPOSTING || '' }}
         run: |
           export PREVIEW_OUTPUT_DIR="$RUNNER_TEMP/telegram-preview"
           export AUTOPOST_CACHE_DIR="$RUNNER_TEMP/telegram-preview-cache"
           mkdir -p "$PREVIEW_OUTPUT_DIR"
+          if [ "$AUDIT_REEL_CHANNEL" = true ]; then
+            python app/channel_audit.py > "$PREVIEW_OUTPUT_DIR/preview.log" 2>&1
+            exit $?
+          fi
           args=()
           if [ "$VERIFY_INSTAGRAM_UPLOAD" = true ]; then
             [ "$GITHUB_REF" = refs/heads/telegram-reels-preview ] || exit 1
