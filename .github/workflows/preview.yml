@@ -9,6 +9,10 @@ on:
         description: 'Зібрати одне прев’ю з каналу рілсів'
         type: boolean
         default: false
+      verify_instagram_upload:
+        description: 'Перевірити пряме завантаження до FINISHED без публікації (тільки тестова гілка)'
+        type: boolean
+        default: false
       preview_certificate:
         description: 'Публічний сертифікат отримувача для шифрування артефакту (base64)'
         type: string
@@ -77,11 +81,18 @@ jobs:
           TG_READER_API_ID: ${{ secrets.TG_READER_API_ID }}
           TG_READER_API_HASH: ${{ secrets.TG_READER_API_HASH }}
           TG_READER_SESSION: ${{ secrets.TG_READER_SESSION }}
+          VERIFY_INSTAGRAM_UPLOAD: ${{ inputs.verify_instagram_upload }}
+          IG_TOKEN: ${{ inputs.verify_instagram_upload && github.ref == 'refs/heads/telegram-reels-preview' && secrets.IG_TOKEN_AUTOPOSTING || '' }}
         run: |
           export PREVIEW_OUTPUT_DIR="$RUNNER_TEMP/telegram-preview"
           export AUTOPOST_CACHE_DIR="$RUNNER_TEMP/telegram-preview-cache"
           mkdir -p "$PREVIEW_OUTPUT_DIR"
-          python app/main.py preview-reel > "$PREVIEW_OUTPUT_DIR/preview.log" 2>&1
+          args=()
+          if [ "$VERIFY_INSTAGRAM_UPLOAD" = true ]; then
+            [ "$GITHUB_REF" = refs/heads/telegram-reels-preview ] || exit 1
+            args+=(--check-instagram-upload)
+          fi
+          python app/main.py preview-reel "${args[@]}" > "$PREVIEW_OUTPUT_DIR/preview.log" 2>&1
       - name: Зашифрувати обкладинку і звіт
         if: always() && (steps.telegram-preview.outcome == 'success' || steps.telegram-preview.outcome == 'failure')
         run: |

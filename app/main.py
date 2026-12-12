@@ -192,16 +192,30 @@ def preview(n=5):
     print('\n'.join(lines))
 
 
-def preview_reel():
+def preview_reel(check_instagram=False):
     lib, reader, indexed, skipped, _ = load_lib(require_channel=True)
+    output = Path(os.environ.get('PREVIEW_OUTPUT_DIR', P('preview'))) / 'telegram'
+    output.mkdir(parents=True, exist_ok=True)
+    report_path = output / 'report.json'
+    report = {
+        'indexed': len(indexed),
+        'eligible': sum(entry.id in lib.channel_reels and entry.sku in lib.feat for entry in indexed),
+        'skipped': [{'id': entry.id, 'link': reader.link(entry.id), 'reason': entry.reason} for entry in skipped],
+    }
+    report['skipped'] += [
+        {'id': entry.id, 'link': reader.link(entry.id),
+         'reason': ('артикул не в наявності на сайті' if entry.sku not in lib.available
+                    else 'сайт не надав придатне фото для підбору кольору')}
+        for entry in indexed if entry.id not in lib.channel_reels or entry.sku not in lib.feat
+    ]
+    write_json(report_path, report)
     day = datetime.datetime.now(KYIV).date().isoformat()
-    history = planning_history(load_history(), load_publication(), day)
+    state = load_publication()
+    history = planning_history(load_history(), state, day)
     plan = make_plan(lib, history)
     post = lib.channel_reels.get(plan['reel'])
     if not post:
         raise RuntimeError('У каналі немає доступного відео для прев’ю')
-    output = Path(os.environ.get('PREVIEW_OUTPUT_DIR', P('preview'))) / 'telegram'
-    output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='autopost-reel-') as workspace:
         video = reader.download(post, workspace)
         files = render(lib, plan, output, kind='reel', reel_video=video)
@@ -218,22 +232,31 @@ def preview_reel():
         elif os.path.isfile(original):
             with open(original, 'rb') as src, video.open('rb') as dst:
                 matched = hashlib.file_digest(src, 'sha256').digest() == hashlib.file_digest(dst, 'sha256').digest()
+        report.update(cover=files['cover'], sku=post.sku, message_id=post.id, bytes=size,
+                      telegram_bytes=post.size, matches_local_original=matched)
+        write_json(report_path, report)
         if matched is False:
             raise RuntimeError('Байти завантаження відрізняються від оригіналу')
-    report = {
-        'cover': files['cover'], 'sku': post.sku, 'message_id': post.id, 'bytes': size,
-        'telegram_bytes': post.size, 'matches_local_original': matched,
-        'indexed': len(indexed),
-        'eligible': sum(entry.id in lib.channel_reels and entry.sku in lib.feat for entry in indexed),
-        'skipped': [{'id': entry.id, 'link': reader.link(entry.id), 'reason': entry.reason} for entry in skipped],
-    }
-    report['skipped'] += [
-        {'id': entry.id, 'link': reader.link(entry.id),
-         'reason': ('артикул не в наявності на сайті' if entry.sku not in lib.available
-                    else 'сайт не надав придатне фото для підбору кольору')}
-        for entry in indexed if entry.id not in lib.channel_reels or entry.sku not in lib.feat
-    ]
-    write_json(output / 'report.json', report)
+        if check_instagram:
+            from publish import IG
+
+            try:
+                ig = IG(os.environ['IG_TOKEN'])
+                date = datetime.date.fromisoformat(day)
+                start, artworks = post_inputs(lib, plan, 'reel')
+                extras, winter = accessories.blocks(lib.available, artworks, previous_accessories(state, day), set(), date)
+                text, _ = captions.with_products('reel', start, lib.available, extras, winter)
+                container = ig.prepare_reel_upload(video, text, files['reel_thumb_offset'])
+                status = ig.container_status(container)
+                report['instagram'] = {'container_id': container, 'status': status, 'upload_type': 'resumable'}
+                if status != 'FINISHED':
+                    raise RuntimeError(f'Неочікуваний статус контейнера: {status}')
+            except Exception as error:
+                report.setdefault('instagram', {'status': 'FAILED', 'upload_type': 'resumable'})
+                report['instagram']['error'] = error_detail(error)
+                raise
+            finally:
+                write_json(report_path, report)
     print(json.dumps(report, ensure_ascii=False))
 
 
@@ -559,6 +582,6 @@ if __name__ == '__main__':
     if cmd == 'preview':
         preview(int(sys.argv[2]) if len(sys.argv) > 2 else 5)
     elif cmd == 'preview-reel':
-        preview_reel()
+        preview_reel(check_instagram=sys.argv[2:] == ['--check-instagram-upload'])
     elif cmd == 'run':
         run()
