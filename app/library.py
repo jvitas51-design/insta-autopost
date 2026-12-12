@@ -2,8 +2,11 @@
 import os
 from io import BytesIO
 import re
+import ssl
 import urllib.request
 from pathlib import Path
+from urllib.error import URLError
+from urllib.parse import urlsplit
 
 from PIL import Image
 
@@ -71,6 +74,21 @@ def shape_of(product):
 def first_image(product):
     images = (product.get('gallery') or {}).get('images') or []
     return images[0] if images else None
+
+
+def open_product_photo(url):
+    request = urllib.request.Request(url, headers=H)
+    try:
+        return urllib.request.urlopen(request, timeout=30)
+    except URLError as error:
+        source = urlsplit(url)
+        if (source.scheme != 'https' or source.hostname != 'img.brushme.com.ua'
+                or not isinstance(error.reason, ssl.SSLCertVerificationError)):
+            raise
+    # Use the same alternate trust root as the catalogue bot for this image host.
+    root = Path(__file__).with_name('isrg-root-x2.pem')
+    context = ssl.create_default_context(cafile=str(root))
+    return urllib.request.urlopen(request, timeout=30, context=context)
 
 
 class ProductDataError(RuntimeError):
@@ -184,7 +202,7 @@ class Library:
             raise ProductDataError(sku, ['перше фото'])
         path = CACHE / 'art' / (sku + '.jpg')
         if self.sources.get(sku) != url or not path.is_file():
-            with urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=30) as response:
+            with open_product_photo(url) as response:
                 data = response.read()
             with Image.open(BytesIO(data)) as source:
                 image = source.convert('RGB')
