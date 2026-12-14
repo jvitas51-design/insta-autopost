@@ -219,5 +219,11 @@
    "reel_bad_captions": []
   }
  },
- "reel_channel_notices": {}
+ "reel_channel_notices": {},
+ "inflight": {
+  "plan_date": "2026-12-14",
+  "kind": "selection",
+  "container": "18137566471832218",
+  "requested_at": "2026-12-14T18:11:23.836505+02:00"
+ }
 }
