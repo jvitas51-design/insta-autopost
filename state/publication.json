@@ -132,6 +132,62 @@
      "PK-4XL",
      "2715-8"
     ]
+   },
+   "reel": {
+    "date": "2026-12-14",
+    "id": "18047777402652133",
+    "published_at": "2026-12-14T18:22:09.268689+02:00",
+    "plan_date": "2026-12-14",
+    "content": {
+     "reel": 31,
+     "photo": "ABN-052K",
+     "reel_sku": "ABN-043K",
+     "photo_sku": "ABN-052K",
+     "news_first": [
+      "ABN-1019",
+      "ABN-1018"
+     ],
+     "news_sets": [
+      "ABN02024",
+      "ABN03013",
+      "ABN021804",
+      "ABN0390",
+      "ABN021785",
+      "ABN0301",
+      "ABN02159",
+      "ABN021789",
+      "ABN02153",
+      "ABN021796"
+     ],
+     "selection": [
+      "ABN-052K",
+      "ABN-049K",
+      "ABN-1031",
+      "ABN-1020",
+      "ABN-051K",
+      "ABN-046K",
+      "ABN-0538",
+      "ABN-1067",
+      "ABN-056K",
+      "ABN-039K",
+      "ABN-1058",
+      "ABN-0754",
+      "ABN-061K",
+      "ABN-007K",
+      "ABN-0944",
+      "ABN-0661",
+      "ABN-054K",
+      "ABN-055K"
+     ]
+    },
+    "accessories": [
+     "M14",
+     "DBS-003",
+     "ABN-KR01",
+     "ABN0020P",
+     "PK-4XL",
+     "2715-8"
+    ]
    }
   }
  },
@@ -334,11 +390,5 @@
   }
  },
  "reel_channel_notices": {},
- "assortment_post_count": 2,
- "inflight": {
-  "plan_date": "2026-12-14",
-  "kind": "reel",
-  "container": "18137567266832218",
-  "requested_at": "2026-12-14T18:21:55.538584+02:00"
- }
+ "assortment_post_count": 3
 }

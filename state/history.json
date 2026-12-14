@@ -569,5 +569,58 @@
    "news": "17912072712356598",
    "selection": "18078063776783806"
   }
+ },
+ {
+  "photo": "ABN-052K",
+  "photo_sku": "ABN-052K",
+  "selection": [
+   "ABN-052K",
+   "ABN-049K",
+   "ABN-1031",
+   "ABN-1020",
+   "ABN-051K",
+   "ABN-046K",
+   "ABN-0538",
+   "ABN-1067",
+   "ABN-056K",
+   "ABN-039K",
+   "ABN-1058",
+   "ABN-0754",
+   "ABN-061K",
+   "ABN-007K",
+   "ABN-0944",
+   "ABN-0661",
+   "ABN-054K",
+   "ABN-055K"
+  ],
+  "news_first": [
+   "ABN-1019",
+   "ABN-1018"
+  ],
+  "news_sets": [
+   "ABN02024",
+   "ABN03013",
+   "ABN021804",
+   "ABN0390",
+   "ABN021785",
+   "ABN0301",
+   "ABN02159",
+   "ABN021789",
+   "ABN02153",
+   "ABN021796"
+  ],
+  "reel": 31,
+  "reel_sku": "ABN-043K",
+  "date": "2026-12-14",
+  "order": [
+   "selection",
+   "news",
+   "reel"
+  ],
+  "media": {
+   "selection": "18122805244777849",
+   "news": "18222167344364977",
+   "reel": "18047777402652133"
+  }
  }
 ]
