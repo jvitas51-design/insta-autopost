@@ -278,5 +278,11 @@
   }
  },
  "reel_channel_notices": {},
- "assortment_post_count": 1
+ "assortment_post_count": 1,
+ "inflight": {
+  "plan_date": "2026-12-14",
+  "kind": "news",
+  "container": "18137566954832218",
+  "requested_at": "2026-12-14T18:16:48.759823+02:00"
+ }
 }
