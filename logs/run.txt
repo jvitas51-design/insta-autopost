@@ -1,55 +1,59 @@
-[main 0acca0e] post 2026-12-14: media
- 20 files changed, 0 insertions(+), 0 deletions(-)
- create mode 100644 posts/2026-12-14/news_01.jpg
- create mode 100644 posts/2026-12-14/news_02.jpg
- create mode 100644 posts/2026-12-14/news_03.jpg
- create mode 100644 posts/2026-12-14/news_04.jpg
- create mode 100644 posts/2026-12-14/news_05.jpg
- create mode 100644 posts/2026-12-14/news_06.jpg
- create mode 100644 posts/2026-12-14/news_07.jpg
- create mode 100644 posts/2026-12-14/news_08.jpg
- create mode 100644 posts/2026-12-14/news_09.jpg
- create mode 100644 posts/2026-12-14/news_10.jpg
- create mode 100644 posts/2026-12-14/sel_00.jpg
- create mode 100644 posts/2026-12-14/sel_01.jpg
- create mode 100644 posts/2026-12-14/sel_02.jpg
- create mode 100644 posts/2026-12-14/sel_03.jpg
- create mode 100644 posts/2026-12-14/sel_04.jpg
- create mode 100644 posts/2026-12-14/sel_05.jpg
- create mode 100644 posts/2026-12-14/sel_06.jpg
- create mode 100644 posts/2026-12-14/sel_07.jpg
- create mode 100644 posts/2026-12-14/sel_08.jpg
- create mode 100644 posts/2026-12-14/sel_09.jpg
+[main a144b58] post 2026-12-17: media
+ 24 files changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 posts/2026-12-17/assortment_01.jpg
+ create mode 100644 posts/2026-12-17/assortment_02.jpg
+ create mode 100644 posts/2026-12-17/assortment_03.jpg
+ create mode 100644 posts/2026-12-17/assortment_04.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_01.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_02.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_03.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_04.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_05.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_06.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_07.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_08.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_09.jpg
+ create mode 100644 posts/2026-12-17/assortment_cards_10.jpg
+ create mode 100644 posts/2026-12-17/news_01.jpg
+ create mode 100644 posts/2026-12-17/news_02.jpg
+ create mode 100644 posts/2026-12-17/news_03.jpg
+ create mode 100644 posts/2026-12-17/news_04.jpg
+ create mode 100644 posts/2026-12-17/news_05.jpg
+ create mode 100644 posts/2026-12-17/news_06.jpg
+ create mode 100644 posts/2026-12-17/news_07.jpg
+ create mode 100644 posts/2026-12-17/news_08.jpg
+ create mode 100644 posts/2026-12-17/news_09.jpg
+ create mode 100644 posts/2026-12-17/news_10.jpg
 To https://github.com/jvitas51-design/insta-autopost
-   2adac46..0acca0e  main -> main
-[main f3c3b8a] post 2026-12-14: prepare row
- 1 file changed, 118 insertions(+), 1 deletion(-)
+   b58ca6d..a144b58  main -> main
+[main fb6d580] post 2026-12-17: prepare row
+ 1 file changed, 1411 insertions(+)
 To https://github.com/jvitas51-design/insta-autopost
-   0acca0e..f3c3b8a  main -> main
-[main c9af7b7] post 2026-12-14: selection ready to publish
+   a144b58..fb6d580  main -> main
+[main 5ef7b2c] post 2026-12-17: assortment ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   f3c3b8a..c9af7b7  main -> main
-[main c8c6090] post 2026-12-14: selection published
- 1 file changed, 59 insertions(+), 6 deletions(-)
+   fb6d580..5ef7b2c  main -> main
+[main 6818eaf] post 2026-12-17: assortment published
+ 1 file changed, 1402 insertions(+), 7 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   c9af7b7..c8c6090  main -> main
-[main d051270] post 2026-12-14: news ready to publish
+   5ef7b2c..6818eaf  main -> main
+[main 2411fde] post 2026-12-17: news ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   c8c6090..d051270  main -> main
-[main 5606698] post 2026-12-14: news published
- 1 file changed, 57 insertions(+), 7 deletions(-)
+   6818eaf..2411fde  main -> main
+[main b01355a] post 2026-12-17: news published
+ 1 file changed, 1353 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   d051270..5606698  main -> main
-[main cfdc197] post 2026-12-14: reel ready to publish
+   2411fde..b01355a  main -> main
+[main aa6494d] post 2026-12-17: assortment_cards ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   5606698..cfdc197  main -> main
-[main a0f9f87] post 2026-12-14: reel published
- 2 files changed, 110 insertions(+), 7 deletions(-)
+   b01355a..aa6494d  main -> main
+[main 914b491] post 2026-12-17: assortment_cards published
+ 2 files changed, 1788 insertions(+), 7 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   cfdc197..a0f9f87  main -> main
-опубліковано Оновлена підбірка 18122805244777849
-опубліковано Новинки 18222167344364977
-опубліковано Рилс 18047777402652133
+   aa6494d..914b491  main -> main
+опубліковано Колаж асортименту 18131821994298875
+опубліковано Новинки 17943308646421259
+опубліковано Асортимент у картках 18133018423864071
