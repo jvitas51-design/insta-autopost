@@ -4553,5 +4553,11 @@
   "ABN-1042",
   "KHO8662",
   "KHO8658"
- ]
+ ],
+ "inflight": {
+  "plan_date": "2026-12-17",
+  "kind": "assortment_cards",
+  "container": "18137827084832218",
+  "requested_at": "2026-12-17T18:16:04.649773+02:00"
+ }
 }
