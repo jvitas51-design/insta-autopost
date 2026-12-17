@@ -1801,5 +1801,11 @@
   }
  },
  "reel_channel_notices": {},
- "assortment_post_count": 3
+ "assortment_post_count": 3,
+ "inflight": {
+  "plan_date": "2026-12-17",
+  "kind": "assortment",
+  "container": "18137825506832218",
+  "requested_at": "2026-12-17T18:04:39.313614+02:00"
+ }
 }
