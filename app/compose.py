@@ -1,5 +1,5 @@
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from scipy import ndimage as nd
 
 def refine_circle(img, box, search=14):
@@ -128,3 +128,25 @@ def refine_rect(img, box, search=30):
         x0=best_v(x0,y0+my,y1-my); x1=best_v(x1,y0+my,y1-my)
         y0=best_h(y0,x0+mx,x1-mx); y1=best_h(y1,x0+mx,x1-mx)
     return (x0,y0,x1,y1)
+
+
+def place_canvas(base, artwork, box, shape, *, shadow=5):
+    """Fit inside the wall or card slot, preserving the cropped site's proportions."""
+    l, t, r, b = box
+    if shape == 'round':
+        side = min(r - l, b - t)
+        artwork = ImageOps.fit(artwork, (side, side), Image.Resampling.LANCZOS)
+        mask = Image.new('L', (artwork.width * 4, artwork.height * 4))
+        ImageDraw.Draw(mask).ellipse((0, 0, mask.width - 1, mask.height - 1), fill=255)
+        mask = mask.resize(artwork.size, Image.Resampling.LANCZOS)
+    else:
+        artwork = ImageOps.contain(artwork, (r - l, b - t), Image.Resampling.LANCZOS)
+        mask = _round_corners(Image.new('L', artwork.size, 255), max(2, round(min(artwork.size) * .012)))
+    x = l + (r - l - artwork.width) // 2
+    y = t + (b - t - artwork.height) // 2
+    alpha = Image.new('L', base.size)
+    alpha.paste(mask, (x + shadow - 1, y + shadow))
+    alpha = alpha.filter(ImageFilter.GaussianBlur(shadow)).point(lambda value: value // 3)
+    base.paste('#222222', (0, 0, base.width, base.height), alpha)
+    base.paste(canvas_look(artwork, shape), (x, y), mask)
+    return x, y, x + artwork.width, y + artwork.height

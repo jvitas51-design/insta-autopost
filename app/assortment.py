@@ -2,15 +2,16 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
+import hashlib
+import json
 from itertools import combinations
 from pathlib import Path
-import re
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 import palette
-from library import dimensions, painting_details, ProductDataError, shape_of, PAINTING_CATEGORY
+from library import OWN, ROOT, ProductDataError, maker, painting_image
 
 THEMES = {
     'osinnii-nastrii', 'dukhovna-kolektsiia', 'chorna-kolektsiia', 'hroshova-kolektsiia',
@@ -23,9 +24,8 @@ THEMES = {
     'patriotychni-siuzhety',
 }
 WIDTH, HEIGHT, GAP = 1080, 1350, 6
-LIMIT = 10
-MINIMUM = 3
 LAYOUTS = (9, 8, 6, 5, 4)
+MIN_COLLAGES, MAX_COLLAGES = 3, 10
 
 
 class Unavailable(RuntimeError):
@@ -45,6 +45,7 @@ class Painting:
     canvas: Image.Image
     colour: dict
     themes: tuple
+    style: tuple
 
     @property
     def sku(self):
@@ -60,119 +61,50 @@ class Collage:
     layout: int
     boxes: tuple
     paintings: tuple
-    theme: str | None
+    theme: str
     score: float
+    stock_floor: int = 2
 
     @property
     def uniform(self):
         return len({p.pair for p in self.paintings}) == 1
 
 
-def interior_bounds(art, expected):
-    """Locate a front-facing canvas only when four strong straight edges agree."""
-    h, w = art.shape[:2]
-    dx = abs(np.diff(art, axis=1)).max(axis=2) > 26
-    dy = abs(np.diff(art, axis=0)).max(axis=2) > 26
+@lru_cache
+def style_profiles():
+    path = ROOT / 'library' / 'templates' / 'collage_styles.json'
+    return json.loads(path.read_text(encoding='utf8'))
 
-    def sides(strength):
-        band = len(strength) // 3
-        starts = sorted(range(2, band), key=lambda i: strength[i], reverse=True)[:7]
-        ends = sorted(range(len(strength)-band, len(strength)-2),
-                      key=lambda i: strength[i], reverse=True)[:7]
-        return [(a+1,b+1) for a,b in combinations(starts+ends, 2)
-                if a < band <= b and min(strength[a], strength[b]) >= .27]
 
-    xs = sides(dx[h//3:2*h//3].mean(axis=0))
-    ys = sides(dy[:,w//3:2*w//3].mean(axis=1))
-    matches = []
-    for l,r in xs:
-        for t,b in ys:
-            ratio = (r-l) / (b-t)
-            if abs(min(ratio, 1/ratio)/expected - 1) > .04:
-                continue
-            edges = (dx[t:b,l-1].mean(), dx[t:b,r-1].mean(), dy[t-1,l:r].mean(), dy[b-1,l:r].mean())
-            if min(edges) >= .78:
-                matches.append((min(edges), (l+1,t+1,r-1,b-1)))
-    if not matches:
+def collage_style(product):
+    review = style_profiles().get(product.get('articul'))
+    photo = painting_image(product)
+    if not review or not photo or hashlib.sha256(photo.encode()).hexdigest() != review['photo']:
         return None
-    matches.sort(reverse=True)
-    if len(matches) > 1 and matches[0][0] - matches[1][0] < .08:
-        if max(abs(a-b) for a,b in zip(matches[0][1], matches[1][1])) > 4:
-            return None
-    return matches[0][1]
+    # Lettering and pictorial style must both match within a collage.
+    return review['style'], review['lettering']
 
 
-def canvas_photo(source, size):
-    """Keep the canvas from full-bleed photos, studio photos or clear interior photos."""
-    image = ImageOps.exif_transpose(source).convert('RGB')
-    if min(image.size) < 100:
-        return None
-    sample = np.asarray(ImageOps.contain(image, (480, 480))).astype(np.int16)
-    extreme = sample.max(axis=2) - sample.min(axis=2)
-    neutral = (extreme < 11) & ((sample.min(axis=2) > 225) | (sample.max(axis=2) < 28))
-
-    def bounds(axis):
-        # A nearly uniform neutral bar must reach the edge across almost the full photo.
-        flat = (neutral.mean(axis=axis) > .97) & (sample.mean(axis=2).std(axis=axis) < 9)
-        content = np.flatnonzero(~flat)
-        if not len(content):
-            return None
-        return int(content[0]), int(content[-1]) + 1
-
-    horizontal, vertical = bounds(0), bounds(1)
-    if not horizontal or not vertical:
-        return None
-    sw, sh = sample.shape[1], sample.shape[0]
-    x0, x1 = horizontal
-    y0, y1 = vertical
-    # Remove a resampling fringe where a detected studio margin ended.
-    x0, y0 = x0 + bool(x0), y0 + bool(y0)
-    x1, y1 = x1 - (x1 < sw), y1 - (y1 < sh)
-    expected = min(size) / max(size)
-    if x1 <= x0 or y1 <= y0:
-        return None
-    art = sample[y0:y1, x0:x1]
-    inner = interior_bounds(art, expected)
-    if inner:
-        l,t,r,b = inner
-        x0,y0,x1,y1 = x0+l,y0+t,x0+r,y0+b
-    else:
-        # Skip a suspected frame when its complete boundary is ambiguous.
-        for lines in (art, art.transpose(1, 0, 2)):
-            edges = (abs(np.diff(lines, axis=0)).max(axis=2) > 25).mean(axis=1)
-            band = max(3, len(lines) // 9)
-            if edges[2:band].max(initial=0) > .82 and edges[-band:-2].max(initial=0) > .82:
-                return None
-    left, right = round(x0 * image.width / sw), round(x1 * image.width / sw)
-    top, bottom = round(y0 * image.height / sh), round(y1 * image.height / sh)
-    if right - left < 100 or bottom - top < 100:
-        return None
-    ratio = (right - left) / (bottom - top)
-    if abs(min(ratio, 1 / ratio) / expected - 1) > .055 or abs(ratio - 1) < .015:
-        return None
-    return image.crop((left, top, right, bottom))
-
-
-def candidates(lib, excluded):
-    paintings = []
-    for sku, product in sorted(lib.available.items()):
-        categories = product.get('categories') or []
-        size = dimensions(product.get('size'))[:2]
-        if (sku in excluded or product['availableForSale'] < 2 or product.get('kind') != 'single'
-                or re.fullmatch(r'ABN-.*[PMРМ]', sku, re.I) or shape_of(product) != 'rect'
-                or any(c.endswith('/kruhla-kolektsiia') for c in categories)
-                or len(size) != 2 or not min(size) or size[0] == size[1]
-                or not any(c.split('/')[0] == PAINTING_CATEGORY for c in categories)):
+def candidates(lib, excluded, stock_floor=2):
+    paintings, picked = [], set()
+    for sku, entry in lib.card_paintings.items():
+        product = entry['product']
+        if (lib.identity(sku) in excluded | picked or product['availableForSale'] < stock_floor or entry['premium']
+                or entry['orientation'] not in ('vertical', 'horizontal')):
+            continue
+        style = collage_style(product)
+        if style is None:
             continue
         try:
-            details = painting_details(product)
-            canvas = canvas_photo(lib.art(sku), size)
-        except (OSError, ValueError, ProductDataError) as error:
-            print(f'Асортимент, фото {sku}: {type(error).__name__}')
+            details = lib.details(sku)
+            canvas = lib.canvas(sku)
+        except (OSError, ValueError, ProductDataError):
             continue
-        if canvas is not None:
-            themes = tuple(dict.fromkeys(c.split('/')[-1] for c in categories if c.split('/')[-1] in THEMES))
-            paintings.append(Painting(product, details, canvas, palette.features(canvas), themes))
+        themes = tuple(c for c in product.get('categories') or ()
+                       if c in lib.leaf_categories)
+        if themes:
+            paintings.append(Painting(product, details, canvas, lib.feat[sku], themes, style))
+            picked.add(lib.identity(sku))
     return paintings
 
 
@@ -235,11 +167,12 @@ def ordered_assignment(cost):
 class Selection:
     def __init__(self, items):
         self.items = sorted(items, key=lambda p: (-p.colour['light'], p.sku))
+        self.owned = np.array([maker(p.sku)==OWN for p in self.items], dtype=bool)
         self.ratios = np.array([p.canvas.width / p.canvas.height for p in self.items])
-        self.distances = np.zeros((len(items), len(items)))
+        self.gamma = np.zeros((len(items), len(items)))
         for i, j in combinations(range(len(items)), 2):
-            self.distances[i,j] = self.distances[j,i] = palette.distance(
-                self.items[i].colour, self.items[j].colour)
+            a,b = self.items[i].colour, self.items[j].colour
+            self.gamma[i,j] = self.gamma[j,i] = palette.row_distance(a,b)
         self.fits = {}
         for layout in LAYOUTS:
             for boxes in geometries(layout):
@@ -249,107 +182,156 @@ class Selection:
                 self.fits[boxes] = np.where(((target>1)==(ratios>1)) & (crop<=.10), crop, np.inf)
 
     def best(self, indices, layout, theme, uniform_only=False):
-        if len(indices) < layout:
+        if len(indices) < layout or len({self.owned[i] for i in indices}) < 2:
             return None
         by_pair = defaultdict(list)
         for i in sorted(indices):
             by_pair[self.items[i].pair].append(i)
-        tiers = [list(by_pair.values())]
-        if not uniform_only:
-            tiers.append([sorted(a+b) for a,b in combinations(by_pair.values(), 2)])
-        for groups in tiers:
-            best = None
+        groups = by_pair.values() if uniform_only else [sorted(indices)]
+        best, best_rank = None, None
+        for group in groups:
+            if len(group) < layout:
+                continue
+            ownership = self.owned[group]
+            if ownership.all() or not ownership.any():
+                continue
+            gamma = self.gamma[np.ix_(group, group)]
             seen = {}
-            for group in groups:
-                if len(group) < layout:
+            for boxes in geometries(layout):
+                crops = self.fits[boxes][:,group]
+                fit = np.isfinite(crops)
+                if not fit.any(axis=1).all() or fit.any(axis=0).sum() < layout:
                     continue
-                d = self.distances[np.ix_(group, group)]
-                for boxes in geometries(layout):
-                    crops = self.fits[boxes][:,group]
-                    fit = np.isfinite(crops)
-                    if not fit.any(axis=1).all() or fit.any(axis=0).sum() < layout:
+                key = fit.tobytes()
+                lower = float(crops.min(axis=1).mean())
+                if key in seen and seen[key] <= lower:
+                    continue
+                seen[key] = lower
+                for colours in gamma:
+                    adjusted = crops*.2 + colours
+                    result = ordered_assignment(adjusted)
+                    if result is None:
                         continue
-                    # Several nearby geometries accept the same paintings.
-                    key = (tuple(group), fit.tobytes())
-                    lower = float(crops.min(axis=1).mean())
-                    if key in seen and seen[key] <= lower:
-                        continue
-                    seen[key] = lower
-                    for costs in d:
-                        result = ordered_assignment(crops*.75 + costs)
-                        if result is None:
-                            break
-                        palette_cost = d[np.ix_(result, result)].sum() / (layout*(layout-1))
-                        score = float(palette_cost + crops[np.arange(layout),result].mean()*.60)
-                        if best is None or score < best.score:
-                            best = Collage(layout, boxes, tuple(self.items[group[j]] for j in result), theme, score)
-            if best is not None:
-                return best
-        return None
+                    if len(set(ownership[result])) < 2:
+                        alternative = []
+                        possible = np.flatnonzero((ownership != ownership[result[0]]) & fit.any(axis=0))
+                        for peg in possible:
+                            trial = adjusted.copy()
+                            # Force this design into any fitting slot, without clipping colours.
+                            trial[:,peg] -= layout*(1+float(adjusted[fit].max()))
+                            chosen = ordered_assignment(trial)
+                            if chosen is not None and peg in chosen and len(set(ownership[chosen])) == 2:
+                                alternative.append(chosen)
+                        if not alternative:
+                            continue
+                        result = min(alternative, key=lambda values: adjusted[np.arange(layout),values].sum())
+                    pairwise = gamma[np.ix_(result,result)]
+                    score = float(pairwise.max() + pairwise.sum()/(layout*(layout-1)))
+                    rank = (score, crops[np.arange(layout),result].mean(), sum(ownership[result]))
+                    if best is None or rank < best_rank:
+                        paintings = tuple(self.items[group[j]] for j in result)
+                        best, best_rank = Collage(layout, boxes, paintings, theme, score), rank
+        return best
 
-    def build(self, excluded, cover_colours, cover=None):
-        left = {i for i,p in enumerate(self.items) if p.sku not in excluded}
-        counts = Counter(theme for i in left for theme in self.items[i].themes)
-        pools = defaultdict(set)
-        for i in sorted(left):
-            themes = self.items[i].themes
-            if themes:
-                pools[max(themes, key=counts.get)].add(i)
-        collages = [cover] if cover else []
-        used_layout = Counter()
-        if cover:
-            covered = {p.sku for p in cover.paintings}
-            left = {i for i in left if self.items[i].sku not in covered}
-            used_layout[cover.layout] += 1
-        for thematic in (True, False):
-            while len(collages) < LIMIT:
-                options = []
-                for theme, pool in pools.items() if thematic else [(None,left)]:
-                    for layout in LAYOUTS:
-                        candidate = self.best(left & pool, layout, theme)
-                        if candidate:
-                            options.append(candidate)
-                            break
-                if not options:
-                    break
-                choice = min(options, key=lambda c: (used_layout[c.layout], -c.layout, c.score))
-                collages.append(choice)
-                used_layout[choice.layout] += 1
-                taken = {p.sku for p in choice.paintings}
-                left.difference_update(i for i in left.copy() if self.items[i].sku in taken)
-        if len(collages) < MINIMUM:
-            raise TooFewCollages(f'зібрано {len(collages)} колажів, потрібно щонайменше {MINIMUM}')
+    def build(self, cover_colours):
+        pools = defaultdict(lambda: defaultdict(set))
+        for i, painting in enumerate(self.items):
+            for theme in painting.themes:
+                pools[theme][painting.style].add(i)
+
+        @lru_cache(maxsize=2048)
+        def best_slide(theme, excluded, uniform=False):
+            options = []
+            for pool in pools[theme].values():
+                for layout in reversed(LAYOUTS):
+                    candidate = self.best(pool - excluded, layout, theme, uniform)
+                    if candidate:
+                        options.append(candidate)
+                        break
+            return min(options, key=lambda slide: slide.score, default=None)
+
         def cover_score(collage):
             if not cover_colours:
                 return collage.score
-            return np.mean([palette.group_distance(cover_colours, p.colour) for p in collage.paintings])
+            mixed = palette.mix([p.colour for p in collage.paintings])
+            return min(palette.distance(anchor, mixed) for anchor in cover_colours)
 
-        uniform = [c for c in collages if c.uniform]
-        if not uniform:
-            indices = {i for i,p in enumerate(self.items) if p.sku not in excluded}
-            options = [self.best(indices, layout, None, uniform_only=True) for layout in LAYOUTS]
-            choices = [c for c in options if c]
-            if not choices:
-                raise Unavailable('немає колажу з одним розміром і однією ціною для обкладинки')
-            return self.build(excluded, cover_colours, cover=min(choices, key=cover_score))
-        first = cover or min(uniform, key=cover_score)
-        result = [first]
-        for thematic in (True, False):
-            remaining = [c for c in collages if c is not first and bool(c.theme) == thematic]
-            while remaining:
-                index = next((i for i,c in enumerate(remaining) if c.layout != result[-1].layout), 0)
-                result.append(remaining.pop(index))
-        return result
+        positions = {p.sku: i for i, p in enumerate(self.items)}
+        empty = frozenset()
+        themes = [theme for theme in pools if best_slide(theme, empty)]
+        covers = [slide for theme in themes if (slide := best_slide(theme, empty, True))]
+        if not covers:
+            raise Unavailable('немає обкладинки однієї кінцевої підкатегорії й стилю з однаковим розміром та ціною')
+
+        best = []
+        for cover in sorted(covers, key=cover_score):
+            pending = [{}]
+            seen = set()
+            while pending:
+                excluded = pending.pop()
+                key = frozenset(excluded.items())
+                if key in seen:
+                    continue
+                seen.add(key)
+                first = best_slide(cover.theme, excluded.get(cover.theme, empty), True)
+                if first is None:
+                    continue
+                body = [slide for theme in themes if theme != cover.theme and
+                        (slide := best_slide(theme, excluded.get(theme, empty)))]
+                if min(1 + len(body), MAX_COLLAGES) <= len(best):
+                    continue
+                slides = [first, *sorted(body, key=lambda slide: (slide.score, slide.theme))]
+
+                owners, draft, conflict = {}, [], None
+                for slide in slides:
+                    subjects = [positions[p.sku] for p in slide.paintings]
+                    overlap = next((i for i in subjects if i in owners), None)
+                    if overlap is None:
+                        draft.append(slide)
+                        owners.update((i, slide.theme) for i in subjects)
+                        if len(draft) == MAX_COLLAGES:
+                            return draft
+                    elif conflict is None:
+                        conflict = (overlap, owners[overlap], slide.theme)
+                if len(draft) > len(best):
+                    best = draft
+                if conflict and min(1 + len(body), MAX_COLLAGES) > len(best):
+                    sku, left, right = conflict
+                    # Any valid solution must omit the shared painting from one of these themes.
+                    for theme in (left, right):
+                        pending.append({**excluded, theme: excluded.get(theme, empty) | {sku}})
+
+        if len(best) < MIN_COLLAGES:
+            raise TooFewCollages(f'зібрано {len(best)} із {MIN_COLLAGES} потрібних колажів із різних кінцевих підкатегорій без повторів')
+        return best
 
 
-def build(lib, excluded, previous, cover_colours):
-    selection = Selection(candidates(lib, excluded))
-    try:
-        return selection.build(set(previous), cover_colours)
-    except TooFewCollages:
-        if not previous:
-            raise
-        return selection.build(set(), cover_colours)
+def build(lib, excluded, previous, cover_colours, *, floors=(2, 1)):
+    unavailable = excluded | {lib.identity(sku) for sku in previous}
+    best = []
+    for stock_floor in floors:
+        selection = Selection(candidates(lib, unavailable, stock_floor))
+        try:
+            collages = selection.build(cover_colours)
+        except Unavailable:
+            if stock_floor == floors[-1] and not best:
+                raise
+        else:
+            if len(collages) > len(best):
+                for collage in collages:
+                    collage.stock_floor = stock_floor
+                best = collages
+            if len(best) == MAX_COLLAGES:
+                break
+    return best
+
+
+def cover_image(collage):
+    image = Image.new('RGB', (WIDTH, HEIGHT), 'white')
+    for box, painting in zip(collage.boxes, collage.paintings):
+        x, y, r, b = box
+        image.paste(ImageOps.fit(painting.canvas, (r-x, b-y), Image.Resampling.LANCZOS), (x, y))
+    return image
 
 
 def render(collages, directory):
@@ -357,11 +339,8 @@ def render(collages, directory):
     directory.mkdir(parents=True, exist_ok=True)
     files = []
     for slide, collage in enumerate(collages, 1):
-        image = Image.new('RGB', (WIDTH, HEIGHT), 'white')
-        for box, painting in zip(collage.boxes, collage.paintings):
-            x, y, r, b = box
-            image.paste(ImageOps.fit(painting.canvas, (r-x, b-y), Image.Resampling.LANCZOS), (x, y))
-        if slide > 1:
+        image = cover_image(collage)
+        if slide > 1 or not collage.uniform:
             draw = ImageDraw.Draw(image)
             diameter = 49 if collage.layout in (8, 9) else 65
             font = ImageFont.load_default(size=round(diameter*.60))

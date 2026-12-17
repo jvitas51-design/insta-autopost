@@ -2,117 +2,84 @@ name: Предпросмотр сетки
 on:
   workflow_dispatch:
     inputs:
-      rows:
-        description: 'Сколько постингов вперёд показать'
-        default: '5'
-      reel_channel:
-        description: 'Зібрати одне прев’ю з каналу рілсів'
-        type: boolean
-        default: false
-      audit_reel_channel:
-        description: 'Звірити оригінали та дублікати відео без публікації'
-        type: boolean
-        default: false
-      verify_instagram_upload:
-        description: 'Перевірити пряме завантаження до FINISHED без публікації (тільки тестова гілка)'
-        type: boolean
-        default: false
       preview_certificate:
-        description: 'Публічний сертифікат отримувача для шифрування артефакту (base64)'
+        description: Public certificate for the private preview artifact
+        required: true
         type: string
-  push:
-    paths: ['app/**', 'library/**', 'config.json', '.github/workflows/preview.yml']
 permissions:
-  contents: write
-concurrency: preview
+  contents: read
+concurrency:
+  group: preview-18-posts
+  cancel-in-progress: false
 jobs:
   preview:
-    if: github.event_name != 'workflow_dispatch' || !inputs.reel_channel
+    if: github.ref == 'refs/heads/preview/18-posts-20261217'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
+    env:
+      PREVIEW_ROOT: ${{ runner.temp }}/full-preview
+      AUTOPOST_CACHE_DIR: ${{ runner.temp }}/full-preview-cache
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
-      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
-      - run: pip install -q -r requirements.txt
-      - run: python app/main.py preview ${{ github.event.inputs.rows || '5' }} 2>&1 | tee logs/preview.txt; exit ${PIPESTATUS[0]}
-        shell: bash
-        env:
-          IG_TOKEN: ${{ secrets.IG_TOKEN_AUTOPOSTING }}
-          SITNIKS_API_KEY: ${{ secrets.SITNIKS_API_KEY }}
-      - if: always()
-        run: |
-          git config user.name autopost-bot; git config user.email autopost-bot@users.noreply.github.com
-          git pull -q --rebase || true
-          git add -A preview logs cache && git commit -qm "preview" && git push -q || true
-
-  telegram-reel:
-    if: github.event_name == 'workflow_dispatch' && inputs.reel_channel
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    concurrency:
-      group: autopost
-      cancel-in-progress: false
-    steps:
-      - name: Перевірити сертифікат отримувача
-        env:
-          PREVIEW_CERTIFICATE: ${{ inputs.preview_certificate }}
-        run: |
-          printf '%s' "$PREVIEW_CERTIFICATE" | base64 -d > "$RUNNER_TEMP/reel-preview-recipient.pem"
-          openssl x509 -in "$RUNNER_TEMP/reel-preview-recipient.pem" -noout -checkend 0
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: production
+          persist-credentials: false
           sparse-checkout: |
-            /app/
-            /config.json
-            /requirements.txt
             /state/
-            /library/photos/
-            /library/templates/
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - if: '!inputs.audit_reel_channel'
-        run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
-      - run: pip install -q -r requirements.txt
-      - name: Зібрати прев’ю без публікації
-        id: telegram-preview
+      - name: Install dependencies
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -qq update
+            sudo apt-get -qq install -y ffmpeg
+          fi
+          pip install -q -r requirements.txt
+      - name: Validate encryption certificate
+        env:
+          PREVIEW_CERTIFICATE: ${{ inputs.preview_certificate }}
+        run: |
+          printf '%s' "$PREVIEW_CERTIFICATE" | base64 -d > "$RUNNER_TEMP/recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -noout -checkend 0
+      - name: Simulate scheduled posts
+        id: simulate
         env:
           TG_READER_API_ID: ${{ secrets.TG_READER_API_ID }}
           TG_READER_API_HASH: ${{ secrets.TG_READER_API_HASH }}
           TG_READER_SESSION: ${{ secrets.TG_READER_SESSION }}
-          AUDIT_REEL_CHANNEL: ${{ inputs.audit_reel_channel }}
-          GH_TOKEN: ${{ inputs.audit_reel_channel && github.token || '' }}
-          VERIFY_INSTAGRAM_UPLOAD: ${{ inputs.verify_instagram_upload }}
-          IG_TOKEN: ${{ !inputs.audit_reel_channel && inputs.verify_instagram_upload && github.ref == 'refs/heads/telegram-reels-preview' && secrets.IG_TOKEN_AUTOPOSTING || '' }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN_AUTOPOSTING }}
         run: |
-          export PREVIEW_OUTPUT_DIR="$RUNNER_TEMP/telegram-preview"
-          export AUTOPOST_CACHE_DIR="$RUNNER_TEMP/telegram-preview-cache"
-          mkdir -p "$PREVIEW_OUTPUT_DIR"
-          if [ "$AUDIT_REEL_CHANNEL" = true ]; then
-            python app/channel_audit.py > "$PREVIEW_OUTPUT_DIR/preview.log" 2>&1
-            exit $?
-          fi
-          args=()
-          if [ "$VERIFY_INSTAGRAM_UPLOAD" = true ]; then
-            [ "$GITHUB_REF" = refs/heads/telegram-reels-preview ] || exit 1
-            args+=(--check-instagram-upload)
-          fi
-          python app/main.py preview-reel "${args[@]}" > "$PREVIEW_OUTPUT_DIR/preview.log" 2>&1
-      - name: Зашифрувати обкладинку і звіт
-        if: always() && (steps.telegram-preview.outcome == 'success' || steps.telegram-preview.outcome == 'failure')
+          mkdir -p "$PREVIEW_ROOT/deliver"
+          python app/full_preview.py "$GITHUB_WORKSPACE/production/state"
+      - name: Send the labelled preview to the report bot
+        if: steps.simulate.outcome == 'success'
+        continue-on-error: true
+        env:
+          TG_REPORT_BOT_TOKEN: ${{ secrets.TG_REPORT_BOT_TOKEN }}
+          TG_REPORT_CHAT_ID: ${{ secrets.TG_REPORT_CHAT_ID }}
+        run: python app/full_preview_report.py
+      - name: Verify clean publication state
+        if: always() && (steps.simulate.outcome == 'success' || steps.simulate.outcome == 'failure')
         run: |
-          tar -C "$RUNNER_TEMP/telegram-preview" -czf "$RUNNER_TEMP/preview.tar.gz" .
-          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/preview.tar.gz" -out "$RUNNER_TEMP/preview.cms" "$RUNNER_TEMP/reel-preview-recipient.pem"
+          git -C production diff --exit-code -- state
+          git diff --exit-code -- state
+      - name: Encrypt preview
+        if: always() && (steps.simulate.outcome == 'success' || steps.simulate.outcome == 'failure')
+        run: |
+          tar -C "$PREVIEW_ROOT/deliver" -czf "$RUNNER_TEMP/preview.tar.gz" .
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/preview.tar.gz" -out "$RUNNER_TEMP/preview.cms" "$RUNNER_TEMP/recipient.pem"
       - uses: actions/upload-artifact@v4
-        if: always() && (steps.telegram-preview.outcome == 'success' || steps.telegram-preview.outcome == 'failure')
+        if: always() && (steps.simulate.outcome == 'success' || steps.simulate.outcome == 'failure')
         with:
-          name: telegram-reel-preview
+          name: encrypted-preview-18
           path: ${{ runner.temp }}/preview.cms
           if-no-files-found: error
           retention-days: 1

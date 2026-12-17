@@ -1,7 +1,7 @@
 """Каталог сайта artbynumbers.com.ua через его публичный API."""
 import urllib.request, urllib.parse, json, time
 API='https://api.artbynumbers.com.ua/api/server/products'
-H={'User-Agent':'Mozilla/5.0 (compatible; autopost-bot)','Accept':'application/json'}
+H={'User-Agent':'Mozilla/5.0 (compatible; autopost-bot)','Accept':'application/json','Cache-Control':'no-cache, no-store','Pragma':'no-cache'}
 def _get(params):
     u=API+'?'+urllib.parse.urlencode(params)
     for i in range(3):

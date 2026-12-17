@@ -11,15 +11,17 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, os.path.dirname(__file__))
 import catalog as cat
 import captions
+import palette
+from itertools import combinations
 import accessories
 import assortment
-from library import Library, P, painting_details
-from planner import plan as make_plan
+from library import IDEYKA, Library, P, sku_of
+from planner import plan as make_plan, carousel_pool, recent_artwork
 from render import render
 
 from posting_state import (
-    HISTORY, KYIV, PUBLICATION, TYPES, commit, day_is_due, latest_complete_day,
-    load_publication, next_assortment_slot, published_on, read_json, row_complete, write_json,
+    CAROUSELS, COLLAGE_POSITIONS, HISTORY, KYIV, PUBLICATION, TYPES, commit, day_is_due, latest_complete_day,
+    load_publication, published_on, read_json, row_complete, write_json,
 )
 from report import error_detail, report_error, run_url, send_report
 from telegram_reels import ReaderUnavailable, ReelDocumentChanged, TelegramReels
@@ -44,20 +46,31 @@ def load_lib(require_channel=False):
     return Library(catalog, posts), reader, posts, skipped, False
 
 
-def select_content(lib, reader, history, already_posted, workspace):
-    plan = make_plan(lib, history)
-    chosen = lib.channel_reels.get(plan['reel'])
-    if not chosen or 'reel' in already_posted:
-        return lib, plan, None, False
-    try:
-        video = reader.download(chosen, workspace)
-    except ReaderUnavailable:
-        lib = Library(list(lib.products.values()))
-        return lib, make_plan(lib, history), None, True
-    except (ReelDocumentChanged, OSError) as error:
-        plan['_issues']['reel'] = f'не вдалося завантажити відео ({error_detail(error)})'
-        return lib, plan, None, False
-    return lib, plan, video, False
+def select_content(lib, reader, history, state, order, workspace, **constraints):
+    videos, features = {}, None
+    failed = False
+    if 'reel' in order and lib.channel_reels:
+        from cover import cover_frame
+        from planner import reel_options
+        features = {}
+        blocked = set(constraints['forbidden']) | set(recent_artwork(lib, history))
+        assets, _ = reel_options(lib, history, blocked)
+        for asset in assets:
+            try:
+                video = reader.download(lib.channel_reels[asset], workspace)
+                cover = Path(workspace) / f'colour-cover-{asset}.jpg'
+                cover_frame(str(video), str(cover))
+                with Image.open(cover) as image:
+                    features[asset] = palette.grid_features(image)
+                videos[asset] = video
+            except ReaderUnavailable:
+                lib = Library(list(lib.products.values()))
+                features, failed = None, True
+                break
+            except (ReelDocumentChanged, OSError, subprocess.CalledProcessError):
+                continue
+    plan = make_plan(lib, history, state, order, reel_features=features, **constraints)
+    return lib, plan, videos.get(plan['reel']), failed
 
 
 def kind_of(media):
@@ -66,25 +79,61 @@ def kind_of(media):
         return 'reel'
     if cap.startswith('Оновлена'):
         return 'selection'
+    if cap.startswith('Авторські сюжети'):
+        return 'author'
+    if cap.startswith('Преміум подарункові набори'):
+        return 'premium'
+    if cap.startswith(('Більше сюжетів з нашого каталогу', 'Каталог картин за номерами')):
+        return 'assortment_cards'
+    if cap.startswith(captions.COLLAGE_HEAD):
+        return 'assortment'
+    if cap.startswith('Новинки'):
+        return 'news'
     return None
 
 
-def order_after(newest_kind):
-    """Порядок публикации в ряду: начинаем с того же типа, что сейчас самый свежий в ленте.
-    Так «Новинки» всегда в средней колонке, а рилс и подборка чередуются шахматкой."""
-    start = newest_kind if newest_kind in ('reel', 'selection') else 'selection'
-    other = 'reel' if start == 'selection' else 'selection'
-    return [start, 'news', other]
+def row_layout(count, history, newest=None):
+    offset = next((i for i in range(1, 4) if (count + i) % 18 in COLLAGE_POSITIONS), None)
+    previous_regular = next((row for row in reversed(history)
+                             if 'reel' in row.get('order', ()) and 'assortment_cards' not in row['order']), {})
+    last_edge = (previous_regular.get('order') or [None])[-1]
+    if newest in ('reel', 'selection', 'author', 'premium') and (
+            not history or 'assortment_cards' not in history[-1].get('order', ())):
+        last_edge = newest
+    if offset:
+        if offset == 2:
+            warning = ('Позиція колажу за чинним лічильником припала на середину неповного ряду. '
+                       'Колаж лишився на цій позиції, «Новинки» перенесено на край.')
+            return ['assortment_cards', 'assortment', 'news'], 'reel', warning
+        order = ['assortment_cards', 'news', 'assortment']
+        if offset == 1:
+            order.reverse()
+        return order, 'reel', None
+    premium = (count + 4) % 18 in COLLAGE_POSITIONS or (count + 6) % 18 in COLLAGE_POSITIONS
+    carousel = 'premium' if premium else 'selection'
+    order = [carousel, 'news', 'reel']
+    if last_edge == 'reel':
+        order.reverse()
+    return order, None, None
 
-def latest_regular_kind(media, state):
-    kind = kind_of(media)
-    if kind or not media:
-        return kind
-    for day in sorted(state['posts'], reverse=True):
-        assortment_post = state['posts'][day].get('assortment')
-        if assortment_post and str(assortment_post['id']) == str(media.get('id')):
-            return assortment_post.get('replaces')
-    return None
+
+def published_artwork(kind, record):
+    if kind in record.get('artwork', {}):
+        return record['artwork'][kind]
+    field = {'selection': 'selection', 'reel': 'reel_sku', 'news': 'news_first',
+             'assortment': 'assortment_skus'}.get(kind)
+    value = record.get(field)
+    return [value] if isinstance(value, str) else value or []
+
+
+def block_artwork(count, state):
+    left = count % 9
+    if not left:
+        return set()
+    posts = [post for day in sorted(state['posts']) for post in
+             sorted(state['posts'][day].items(), key=lambda entry: entry[1].get('published_at', ''))]
+    return {sku for kind, post in posts[-left:]
+            for sku in published_artwork(kind, post.get('content', {}))}
 
 
 def raw_url(path, revision):
@@ -109,20 +158,20 @@ def wait_public(url, timeout=300, *, first_byte=False):
 
 
 def post_inputs(lib, plan, kind):
-    if kind == 'selection':
-        products = [lib.available[sku] for sku in plan['selection']]
-        return captions.selection([painting_details(p) for p in products]), products
+    if kind in CAROUSELS:
+        carousel = plan['_carousels'][kind]
+        products = [lib.available[sku] for sku in carousel['skus']]
+        return captions.selection([lib.details(sku) for sku in carousel['skus']], products,
+                                  carousel['style'], carousel['title']), products
     if kind == 'reel':
         product = lib.available[plan['reel_sku']]
-        return captions.reel(painting_details(product)), [product]
+        return captions.reel(lib.details(plan['reel_sku']), product), [product]
     first = plan['news_first']
     kits = plan['_sets']
     products = [lib.available[sku] for sku in dict.fromkeys([*first, *(sku for kit in kits for sku in kit['items'])])]
-    for product in products:
-        painting_details(product)
     prices = [(1, plan['_first_set']['price'])] if plan['_first_set'] else []
     prices += [(index, kit['price']) for index, kit in enumerate(kits, start=1 + bool(first))]
-    return captions.news(prices), products
+    return captions.news(prices, products), products
 
 
 def build_posts(lib, plan, order, out, seed, date, previous, posts, reel_video=None, private_cover_dir=None):
@@ -133,11 +182,15 @@ def build_posts(lib, plan, order, out, seed, date, previous, posts, reel_video=N
         if kind in posts or kind in issues:
             continue
         try:
+            if kind == 'news':
+                files.update(render(lib, plan, out, seed=seed, kind=kind))
             start, products = post_inputs(lib, plan, kind)
-            extras, winter = accessories.blocks(lib.available, products, previous, used, date)
+            premium = plan['_carousels'].get(kind, {}).get('style') == 'premium'
+            extras, winter = accessories.blocks(lib.available, products, previous, used, date, premium=premium)
             text, skus = captions.with_products(kind, start, lib.available, extras, winter)
             destination = private_cover_dir if kind == 'reel' and reel_video and private_cover_dir else out
-            files.update(render(lib, plan, destination, seed=seed, kind=kind, reel_video=reel_video))
+            if kind != 'news':
+                files.update(render(lib, plan, destination, seed=seed, kind=kind, reel_video=reel_video))
         except Exception as error:
             issues[kind] = f'не вдалося підготувати пост ({error_detail(error)})'
             print(f'{TYPES[kind]}: {error}', file=sys.stderr)
@@ -150,32 +203,48 @@ def build_posts(lib, plan, order, out, seed, date, previous, posts, reel_video=N
 def row_record(plan):
     return {key: value for key, value in plan.items() if not key.startswith('_') and key != 'cards'}
 
-def assortment_context(lib, plan, present, posts):
-    excluded = set()
-    references = []
-    for kind in present:
-        record = posts.get(kind, {}).get('content', plan)
-        if kind == 'selection':
-            excluded.update(record.get('selection', ()))
-            references.append(record.get('photo_sku'))
-            excluded.add(record.get('photo_sku'))
-        elif kind == 'reel':
-            references.append(record.get('reel_sku'))
-            excluded.add(record.get('reel_sku'))
-        elif kind == 'news':
-            references.extend(record.get('news_first', ()))
-            references.extend(sku for kit in plan.get('_sets', ()) if kit['sku'] in record.get('news_sets', ())
-                              for sku in kit['items'])
-    return excluded, [lib.feat[sku] for sku in dict.fromkeys(references) if sku in lib.feat]
+def collage_history(state, history):
+    if 'collage_history' in state:
+        return state['collage_history']
+    legacy = {}
+    for row in history:
+        if row.get('assortment_skus'):
+            legacy[row['date']] = {'date': row['date'], 'skus': row['assortment_skus']}
+    for date, posts in state['posts'].items():
+        if 'assortment' in posts:
+            skus = published_artwork('assortment', posts['assortment'].get('content', {}))
+            if skus:
+                legacy[date] = {'date': date, 'skus': skus}
+    rows = [legacy[key] for key in sorted(legacy)]
+    last = state.get('assortment_last_skus')
+    if last and (not rows or rows[-1]['skus'] != last):
+        rows.append({'date': '', 'skus': last})
+    return rows[-3:]
 
 
-def build_assortment(lib, plan, replaces, files, selected, posts, state, day, out):
-    present = (files.keys() | posts.keys()) - {replaces}
-    excluded, colours = assortment_context(lib, plan, present, posts)
-    collages = assortment.build(lib, excluded, state.get('assortment_last_skus', ()), colours)
+def choose_collage(lib, history, state, forbidden):
+    previous = {sku for post in collage_history(state, history)[-1:] for sku in post['skus']}
+    pool = carousel_pool(lib, 'assortment_cards', forbidden)
+    preferred = state.get('assortment_maker_next', 'Brushme')
+    stock = {lib.identity(sku) for sku, item in pool.items() if item['maker'] == IDEYKA}
+    reserve = stock if preferred == IDEYKA and len(stock) >= 9 else set()
+    anchors = [lib.feat[sku] for sku, item in pool.items() if item['maker'] == preferred]
+    if not anchors:
+        anchors = [lib.feat[sku] for sku in pool]
+    unique = (forbidden | reserve, forbidden)
+    policies = dict.fromkeys(map(frozenset, unique))
+    for excluded in policies:
+        try:
+            return assortment.build(lib, excluded, previous, anchors)
+        except assortment.Unavailable as error:
+            last_error = error
+    raise last_error
+
+
+def build_assortment(lib, collages, selected, posts, state, day, out):
     products = [painting.product for collage in collages for painting in collage.paintings]
     used = {sku for entry in posts.values() for sku in entry.get('accessories', ())}
-    used.update(sku for kind, skus in selected.items() if kind != replaces for sku in skus)
+    used.update(sku for skus in selected.values() for sku in skus)
     extras, winter = accessories.blocks(lib.available, products, previous_accessories(state, day),
                                        used, datetime.date.fromisoformat(day))
     text, skus = captions.with_products('assortment', captions.assortment(collages),
@@ -188,81 +257,329 @@ def previous_accessories(state, day):
     return {sku for post in state['posts'].get(past, {}).values() for sku in post.get('accessories', [])}
 
 
-def preview(n=5):
-    lib, reader, _, _, _ = load_lib()
+def remember_carousel(state, kind, record, day):
+    carousel = record.get('carousel_artwork', {}).get(kind)
+    if not carousel:
+        return
+    style = carousel['style']
+    key = 'classic' if style == 'author' else style
+    state.setdefault('carousel_history', {}).setdefault(key, []).append(dict(carousel, date=day))
+    if style == 'assortment_cards':
+        state['assortment_title_next'] = 1 - carousel['title']
+        if carousel.get('maker'):
+            state['assortment_maker_next'] = 'Brushme' if carousel['maker'] == IDEYKA else IDEYKA
+    if carousel.get('classic_turn'):
+        state['classic_author_next'] = not state.get('classic_author_next', False)
+
+
+def remember_post(state, history, kind, record, day, count):
+    remember_carousel(state, kind, record, day)
+    if count:
+        state['assortment_post_count'] = state.get('assortment_post_count', 0) + 1
+    if kind == 'assortment':
+        previous = [row for row in collage_history(state, history) if row['date'] != day]
+        state['collage_history'] = [*previous[-2:], {'date': day, 'skus': record['assortment_skus'],
+                                                    'cover': record.get('collage_cover', [])}]
+        state['assortment_last_skus'] = record['assortment_skus']
+
+
+def row_colours(files, order):
+    colours = {}
+    for kind in order:
+        slides = files.get(kind)
+        path = files.get('cover') if kind == 'reel' else slides[0] if slides else None
+        if path:
+            with Image.open(path) as image:
+                colours[kind] = palette.grid_features(image)
+    pairs = [(left, right, palette.row_distance(colours[left], colours[right]))
+             for left, right in combinations(colours, 2)]
+    if not pairs:
+        return colours, None
+    distance = max(value for _, _, value in pairs)
+    warning = None
+    if distance > palette.ROW_LIMIT:
+        outlier = min(colours, key=lambda kind: palette.row_score(
+            [feature for other, feature in colours.items() if other != kind]))
+        others = [TYPES[kind] for kind in colours if kind != outlier]
+        warning = (f'Різниця кольору {distance:.2f} за межі {palette.ROW_LIMIT:.3f}. '
+                   f'«{TYPES[outlier]}» найбільше відрізняється. Бракує обкладинки цього типу '
+                   f'без повторів із гамою «{"», «".join(others)}».')
+    return colours, warning
+
+
+def row_material(lib, reader, history, state, order, fallback_kind, posts, workspace, out, day):
+    previous = previous_accessories(state, day)
+    block = block_artwork(state.get('assortment_post_count', 0), state)
+    used = [sku for kind, post in posts.items() for sku in published_artwork(kind, post.get('content', {}))]
+    forbidden = {lib.identity(sku) for sku in used}
+    colours = [colour for kind, post in posts.items()
+               if (colour := post.get('content', {}).get('row_colours', {}).get(kind))]
+    warnings, collages, fallback = [], None, None
+    if 'assortment' in order and 'assortment' not in posts:
+        try:
+            collages = choose_collage(lib, history, state, forbidden)
+        except assortment.Unavailable as error:
+            fallback = {'kind': 'reel', 'reason': error_detail(error)}
+            order = ['reel' if kind == 'assortment' else kind for kind in order]
+            warnings.append(f'Колаж асортименту: {fallback["reason"]}. На цю позицію підібрано рілс.')
+        else:
+            forbidden.update(lib.identity(p.sku) for collage in collages for p in collage.paintings)
+    missing = [kind for kind in order if kind not in posts and kind != 'assortment']
+    constraints = {'forbidden': forbidden, 'block': block, 'layout': order}
+    covers = [(None, None)] if not collages else [
+        (index, palette.grid_features(assortment.cover_image(slide)))
+        for index, slide in enumerate(collages) if slide.uniform
+    ]
+    plans = []
+    for index, feature in covers:
+        references = [*colours, feature] if feature is not None else colours
+        candidate = select_content(lib, reader, history, state, missing, workspace, colours=references, **constraints)
+        result = candidate[1]
+        plans.append(((len(result['_issues']), result['_news_shortfall'], result['_repeats'], result['_row_score']),
+                      index, candidate))
+    _, cover_index, (lib, plan, video, download_down) = min(plans, key=lambda item: item[0])
+    if cover_index:
+        collages = [collages[cover_index], *collages[:cover_index], *collages[cover_index+1:]]
+    files, texts, selected, issues = build_posts(
+        lib, plan, missing, out, len(history), datetime.date.fromisoformat(day), previous, posts, video, workspace)
+    warnings.extend(plan['_warn'])
+    record = row_record(plan)
+    for kind in posts:
+        item = posts[kind].get('content', {})
+        if kind in item.get('carousel_artwork', {}):
+            record['carousel_artwork'][kind] = item['carousel_artwork'][kind]
+        record['artwork'][kind] = published_artwork(kind, item)
+    if collages:
+        slides, caption, skus, artworks = build_assortment(lib, collages, selected, posts, state, day, out)
+        files['assortment'], texts['assortment'], selected['assortment'] = slides, caption, skus
+        record['artwork']['assortment'] = artworks
+        record['assortment_skus'] = artworks
+        record['collage_cover'] = [painting.sku for painting in collages[0].paintings]
+    record['round_covers'].update({
+        kind: post.get('content', {}).get('round_covers', {}).get(kind, False)
+        for kind, post in posts.items()
+    })
+    record['interior_retries'] = [
+        *(dict(item, kind='news') for item in plan.get('_interior_retries', [])),
+        *(dict(value['_interior_retry'], kind=kind, slide=1)
+          for kind,value in plan['_carousels'].items() if value.get('_interior_retry'))
+    ]
+    record['interior_failures'] = plan.get('_interior_failures', [])
+    warnings.extend(f'«Новинки», набір {failure["set"]}: {failure["reason"]}.'
+                    for failure in record['interior_failures'] if len(failure['skus']) == 3)
+    record['interior_metrics'] = [
+        *(dict(item, kind='news') for item in plan.get('_interior_metrics', [])),
+        *(dict(value['_interior_metrics'], kind=kind, slide=1)
+          for kind,value in plan['_carousels'].items() if value.get('_interior_metrics'))
+    ]
+    if 'news' in texts:
+        assert record['artwork']['news'] == [sku for slide in record['news_slide_artwork'] for sku in slide]
+        if len(files['news']) < 5:
+            if any(failure.get('stage') != 'planning' for failure in record['interior_failures']):
+                reason = 'частина наборів не пройшла перевірку готового інтер’єру'
+            elif record['news_ready_kits'] + int(not plan['_first_set']) < 5:
+                reason = (f'доступних сумісних наборів після ротації, відбору інтер’єрів і '
+                          f'виключення чужих картин у ряду — {record["news_ready_kits"]}')
+            else:
+                reason = 'придатні набори мають спільні картини або потребують того самого інтер’єру'
+            record['news_shortfall_reason'] = reason
+            warnings.append(f'«Новинки»: {len(files["news"])} слайдів із 5 потрібних. {reason}.')
+    if fallback:
+        record['collage_skipped'] = fallback['reason']
+    record['card_metrics'] = [
+        dict(item, kind=kind) for kind, carousel in plan['_carousels'].items()
+        for item in carousel.get('_card_metrics', [])
+    ]
+    warnings.extend(message for item in record['card_metrics'] for message in item['warnings'])
+    if collages:
+        if collages[0].stock_floor == 1:
+            warnings.append('Для змішаних колажів знадобилися також картини з однією одиницею в наявності.')
+        record['collages'] = [{'theme': collage.theme, 'uniform': collage.uniform, 'stock_floor': collage.stock_floor,
+                               'skus': [painting.sku for painting in collage.paintings]} for collage in collages]
+    rotation = recent_artwork(lib, history)
+    record['forced_repeats'] = []
+    for kind, skus in record['artwork'].items():
+        if kind == 'assortment':
+            continue
+        if kind == 'news':
+            skus = record['news_first']
+        for sku in skus:
+            prior = rotation.get(lib.identity(sku))
+            if prior and kind in texts:
+                detail = {'sku': sku, 'kind': kind, 'previous': prior,
+                          'name': lib.details(sku)['name']}
+                record['forced_repeats'].append(detail)
+                warnings.append(f"Вимушений повтор {sku} «{detail['name']}», {TYPES[kind]}; попередня поява {prior[0]}.")
+    record['row_colours'], warning = row_colours(files, order)
+    if warning:
+        warnings.append(warning)
+    return order, files, texts, selected, issues, warnings, record, fallback, video, download_down
+
+
+def preview(n=5, *, local_only=False, library=None, retained=(), show_planned_slots=False):
+    if library is not None:
+        lib, reader = library, None
+    elif local_only:
+        lib, reader = Library(cat.fetch()), None
+    else:
+        lib, reader, _, _, _ = load_lib()
     history = load_history()
     state = load_publication()
-    day = datetime.datetime.now(KYIV).date()
+    today = datetime.datetime.now(KYIV).date()
+    last = latest_complete_day(state, history, (today + datetime.timedelta(days=1)).isoformat())
+    day = max(today, datetime.date.fromisoformat(last) + datetime.timedelta(days=CFG['every_days'])) if last else today
     sim = planning_history(history, state, day.isoformat())
-    newest = sim[-1].get('order', [None])[-1] if sim else None
-    if os.environ.get('IG_TOKEN'):
+    newest = None
+    if not local_only and os.environ.get('IG_TOKEN'):
         from publish import IG
         newest = kind_of(IG(os.environ['IG_TOKEN']).latest())
     output = Path(os.environ.get('PREVIEW_OUTPUT_DIR', P('preview')))
     output.mkdir(parents=True, exist_ok=True)
-    previous = previous_accessories(state, day.isoformat())
     rows, lines, inventory = [], [], []
-    print(f'Доступно: картин {len(lib.paintings)}, наборів {len(lib.sets)}, '
-          f'фото {len(lib.photos)}, відео {len(lib.reels)}, '
-          f'аксесуарів {sum(accessories.usable(lib.available, sku) for sku in accessories.ITEMS)}, '
-          f'зимових товарів {sum(accessories.usable(lib.available, sku) for sku in accessories.WINTER)}')
+    added_names = {'chorna-kolektsiia':'Чорна колекція','kvitkova-kolektsiia':'Квіткова колекція',
+                   'dukhovna-kolektsiia':'Духовна колекція','hroshova-kolektsiia':'Грошова колекція',
+                   'pryroda-ta-peizazhi':'Природа та пейзажі','krainy-ta-mista':'Країни та міста',
+                   'portrety,-fihury-ta-syluety':'Портрети, фігури та силуети',
+                   'personazhi-ta-heroi':'Персонажі та герої','natiurmorty-ta-kukhonni-siuzhety':'Натюрморти та кухонні сюжети',
+                   'abstraktsiia-i-kosmos':'Абстракція і космос','zymova-kazka':'Зимова казка',
+                   'kvity':'Квіти','chorno-bili-kartyny':'Чорно-білі картини','stosunky-ta-emotsii':'Стосунки та емоції'}
     for i in range(n):
-        out = output / f'p{i+1}'
-        order = order_after(newest)
-        with TemporaryDirectory(prefix='autopost-reel-') as workspace:
-            lib, plan, video, _ = select_content(lib, reader, sim, {}, workspace)
-            files, texts, selected, issues = build_posts(lib, plan, order, out, len(sim), day, previous, {}, video)
-        for kind, caption in texts.items():
-            (out / f'{kind}.txt').write_text(caption + '\n', encoding='utf-8')
-        data = {'date': day.isoformat(), 'order': order, 'cards': plan['cards'], **row_record(plan),
-                'accessories': selected, 'issues': issues, 'warnings': plan['_warn'],
-                'slides': {kind: len(files.get(kind, [])) for kind in ('selection', 'news')}}
-        inventory.append(data)
-        if texts:
-            images = {'selection': next(iter(files.get('selection', [])), None),
-                      'news': next(iter(files.get('news', [])), None), 'reel': files.get('cover')}
-            rows.append([images[kind] for kind in reversed(order)])
-            newest = next(kind for kind in reversed(order) if kind in texts)
-            previous = {sku for skus in selected.values() for sku in skus}
-            sim.append(dict(row_record(plan), order=order))
-        lines.append(f"Ряд {i+1}: " + ' → '.join(TYPES[kind] for kind in order if kind in texts)
-                     + (f" | пропущено: {issues}" if issues else ''))
+        out = output / f'p{i + 1}'
+        out.mkdir(parents=True, exist_ok=True)
+        date = day.isoformat()
+        count = state.get('assortment_post_count', 0)
+        order, fallback_kind, layout_warning = row_layout(count, sim, newest)
+        existing = retained[i] if i < len(retained) else None
+        if existing:
+            if (existing['date'], existing['order']) != (date, order):
+                raise ValueError(f'Збережений ряд {i+1} не відповідає даті й порядку')
+            labels, selected = existing['labels'], existing['accessories']
+            texts = {kind: (out / f'{label}.txt').read_text(encoding='utf-8') for kind, label in labels.items()}
+            files = {kind: [str(path) for path in sorted(out.glob(f'{label if kind in CAROUSELS else kind}_*.jpg'))]
+                     for kind, label in labels.items() if kind != 'reel'}
+            if 'reel' in labels:
+                files['cover'] = str(out / 'reel_cover.jpg')
+            issues, warnings = existing['issues'], list(existing['warnings'])
+            record = {key: value for key, value in existing.items()
+                      if key not in ('date', 'order', 'published', 'accessories', 'issues', 'warnings', 'labels', 'slides')}
+        else:
+            labels = {}
+            with TemporaryDirectory(prefix='autopost-reel-') as workspace:
+                order, files, texts, selected, issues, warnings, record, fallback, _, _ = row_material(
+                    lib, reader, sim, state, order, fallback_kind, {}, workspace, out, date)
+                if 'cover' in files:
+                    cover = out / 'reel_cover.jpg'
+                    source = Path(files['cover'])
+                    if source != cover:
+                        cover.write_bytes(source.read_bytes())
+                    files['cover'] = str(cover)
+            if layout_warning:
+                warnings.append(layout_warning)
+        stems = set()
+        for kind, caption in (texts.items() if not existing else ()):
+            style = record.get('carousel_artwork', {}).get(kind, {}).get('style')
+            if style == 'classic':
+                label = 'Класична звичайна'
+            elif style == 'author':
+                label = 'Класична авторська'
+            elif style == 'assortment_cards':
+                label = caption.splitlines()[0]
+            else:
+                label = TYPES[kind]
+            labels[kind] = label
+            stem = label
+            if stem in stems:
+                stem += f' - {TYPES[kind]}'
+            stems.add(stem)
+            if kind in CAROUSELS:
+                updated = []
+                for number, path in enumerate(files[kind], 1):
+                    target = out / f'{stem}_{number:02}.jpg'
+                    Path(path).rename(target)
+                    updated.append(str(target))
+                files[kind] = updated
+            (out / f'{stem}.txt').write_text(caption + '\n', encoding='utf-8')
+        images = {kind: slides[0] for kind, slides in files.items() if kind != 'reel' and isinstance(slides, list)}
+        images['reel'] = files.get('cover')
+        rows.append([images.get(kind) for kind in reversed(order)])
+        actual = []
+        for kind in order:
+            if kind not in texts:
+                break
+            actual.append(kind)
+        planned = [kind for kind in order if kind in texts]
+        included = planned if show_planned_slots else actual
+        if show_planned_slots and len(included) < len(order):
+            warnings.append('Ряд має порожню позицію. Наступні ряди показано за розкладом за умови її заповнення.')
+        inventory.append(dict(record, date=date, order=order, published=actual, accessories=selected,
+                              issues=issues, warnings=warnings, labels=labels,
+                              slides={kind: len(files[kind]) for kind in planned if kind != 'reel'}))
+        state['posts'][date] = {kind: {'content': record, 'accessories': selected[kind],
+                                      'published_at': str(index)}
+                                for index, kind in enumerate(order) if kind in included}
+        for kind in included:
+            remember_post(state, sim, kind, record, date, True)
+        if show_planned_slots:
+            state['assortment_post_count'] = count + len(order)
+        sim.append(dict(history_record(state, date, state['posts'][date]),
+                        order=order if show_planned_slots else actual, date=date))
+        newest = None
+        shown = dict(labels)
+        assortment_card = record.get('carousel_artwork', {}).get('assortment_cards')
+        if assortment_card:
+            theme = assortment_card['theme'].rsplit('/',1)[-1]
+            titles = {'zymova-kazka': 'Зимова казка', 'kvity': 'Квіти', 'tvaryny': 'Тварини',
+                      'domashni-uliublentsi': 'Домашні улюбленці', 'dyki-tvaryny-ta-ptakhy': 'Дикі тварини та птахи',
+                      'pryroda-ta-peizazhi': 'Природа та пейзажі', 'krainy-ta-mista': 'Країни та міста',
+                      'reproduktsii-khudozhnykiv': 'Репродукції художників', 'kvitkova-kolektsiia': 'Квіткова колекція',
+                      'portrety,-fihury-ta-syluety': 'Портрети, фігури та силуети',
+                      'personazhi-ta-heroi': 'Персонажі та герої',
+                      'osinnii-nastrii': 'Осінній настрій', 'kartyny-dlia-ditei': 'Картини для дітей',
+                      'abstraktsiia-i-kosmos': 'Абстракція і космос', 'stosunky-ta-emotsii': 'Стосунки та емоції',
+                      'natiurmorty-ta-kukhonni-siuzhety': 'Натюрморти та кухонні сюжети'}
+            shown['assortment_cards'] += f' [{assortment_card["maker"]}, {titles.get(theme, added_names.get(theme, theme))}]'
+        description = f'{date}, ряд {i + 1}: ' + ' → '.join(shown.get(kind, TYPES[kind]) for kind in order)
+        lines.extend([description, *(f'Колаж {j} — ' +
+                      added_names.get(item['theme'].rsplit('/',1)[-1], item['theme'])
+                      for j,item in enumerate(record.get('collages', []),1)),
+                      *(f'Ряд {i + 1}. {warning}' for warning in warnings), *(f'{TYPES[kind]}: {reason}' for kind, reason in issues.items())])
+        print(description, flush=True)
+        for message in warnings:
+            if 'Колаж асортименту:' in message:
+                print(message, flush=True)
+        if issues:
+            print(issues, flush=True)
+        write_json(output / 'preview_details.json', inventory)
         day += datetime.timedelta(days=CFG['every_days'])
     if rows:
         grid(rows, output / 'preview.jpg')
     (output / 'plan.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     write_json(output / 'preview_details.json', inventory)
-    print('\n'.join(lines))
+
 
 def preview_assortment(directory):
-    """Exercise the same builder using current stock and local reference media."""
-    lib = Library(cat.fetch())
-    state, history = load_publication(), load_history()
-    today = datetime.datetime.now(KYIV).date()
-    last = latest_complete_day(state, history, (today + datetime.timedelta(days=1)).isoformat())
-    day = max(today, datetime.date.fromisoformat(last) + datetime.timedelta(days=CFG['every_days'])) if last else today
-    sim = planning_history(history, state, day.isoformat())
-    newest = sim[-1].get('order', [None])[-1] if sim else None
-    if newest == 'assortment':
-        newest = state['posts'].get(last, {}).get('assortment', {}).get('replaces')
-    count = state.get('assortment_post_count', 0)
-    for _ in range(6):
-        order = order_after(newest)
-        plan = make_plan(lib, sim)
-        # Forecast normal three-post rows; the real publisher counts confirmed posts.
-        slot = next_assortment_slot(count, order)
-        if slot:
-            present = {kind: None for kind in order if kind not in plan['_issues']}
-            files, text, _, _ = build_assortment(lib, plan, slot, present, {}, {}, state,
-                                                day.isoformat(), directory)
-            (Path(directory) / 'Опис.txt').write_text(text + '\n', encoding='utf-8-sig')
-            print(f'{day}: позиція {order.index(slot)+1}, замінює «{TYPES[slot]}», колажів {len(files)}')
-            return
-        sim.append(dict(row_record(plan), order=order, date=day.isoformat()))
-        newest = order[-1]
-        count += len(order)
-        day += datetime.timedelta(days=CFG['every_days'])
-    raise assortment.Unavailable('у найближчих шести рядах немає позиції для «Асортименту»')
+    # Keep the single-collage preview entry point while using the current middle row.
+    import shutil
+    with TemporaryDirectory(prefix='autopost-assortment-') as temporary:
+        original = os.environ.get('PREVIEW_OUTPUT_DIR')
+        os.environ['PREVIEW_OUTPUT_DIR'] = temporary
+        try:
+            preview(6, local_only=True)
+        finally:
+            if original is None:
+                os.environ.pop('PREVIEW_OUTPUT_DIR')
+            else:
+                os.environ['PREVIEW_OUTPUT_DIR'] = original
+        output = Path(directory)
+        output.mkdir(parents=True, exist_ok=True)
+        for folder in sorted(Path(temporary).glob('p[1-6]')):
+            caption = folder / f"{TYPES['assortment']}.txt"
+            if caption.exists():
+                for image in folder.glob('assortment_*.jpg'):
+                    shutil.copy2(image, output / image.name)
+                shutil.copy2(caption, output / 'Опис.txt')
+                return
+    raise assortment.Unavailable('у найближчих шести рядах колаж не зібрався')
 
 
 def preview_reel(check_instagram=False):
@@ -285,7 +602,7 @@ def preview_reel(check_instagram=False):
     day = datetime.datetime.now(KYIV).date().isoformat()
     state = load_publication()
     history = planning_history(load_history(), state, day)
-    plan = make_plan(lib, history)
+    plan = make_plan(lib, history, state, ['reel'])
     post = lib.channel_reels.get(plan['reel'])
     if not post:
         raise RuntimeError('У каналі немає доступного відео для прев’ю')
@@ -348,29 +665,42 @@ def grid(rows, out, w=360, h=480, gap=4):
     C.save(out, quality=88)
 
 
-def used_content(state, day, posts):
+def history_record(state, day, posts):
     fields = {
         'selection': ('photo', 'photo_sku', 'selection'),
-        'news': ('news_first', 'news_sets'),
+        'news': ('news_first', 'news_sets', 'news_interiors', 'news_slide_artwork'),
         'reel': ('reel', 'reel_sku'),
-        'assortment': ('assortment_skus',),
+        'assortment': ('assortment_skus', 'collage_cover'),
     }
-    row = {}
+    row, photos, photo_skus = {'artwork_by_post': {}, 'round_covers': {}}, [], []
     for kind, post in posts.items():
         plan = post.get('content')
         if plan is None:
             plan = state['prepared'][post.get('plan_date', day)]['record']
-        row.update({key: plan[key] for key in fields[kind] if key in plan})
+        row.update({key: plan[key] for key in fields.get(kind, ()) if key in plan})
+        row['artwork_by_post'][kind] = published_artwork(kind, plan)
+        if kind in plan.get('round_covers', {}):
+            row['round_covers'][kind] = plan['round_covers'][kind]
+        if kind in CAROUSELS:
+            carousel = plan.get('carousel_artwork', {}).get(kind)
+            if carousel and carousel.get('photo'):
+                photos.append(carousel['photo'])
+                photo_skus.append(sku_of(carousel['photo']))
+    if photos:
+        row.update(carousel_photos=photos, photo=photos[0], photo_sku=photo_skus[0])
+    if not row['round_covers']:
+        row.pop('round_covers')
     return row
 
 
 def planning_history(history, state, day):
-    records = list(history)
-    complete_days = {row['date'] for row in history}
+    records = {row['date']: dict(row) for row in history if row['date'] < day}
     for past, posts in state['posts'].items():
-        if past < day and past not in complete_days:
-            records.append(dict(used_content(state, past, posts), date=past))
-    return sorted(records, key=lambda row: row['date'])
+        if past < day and posts:
+            order = sorted(posts, key=lambda kind: posts[kind].get('published_at', ''))
+            records[past] = dict(records.get(past, {}), **history_record(state, past, posts))
+            records[past].update(date=past,order=order)
+    return [records[date] for date in sorted(records)]
 
 
 @contextmanager
@@ -386,54 +716,39 @@ def publication_step(subject, phase):
 
 def prepare_row(ig, history, state, day, posts, workspace):
     previous_plan = state['prepared'].get(day, {})
+    warnings = []
     with publication_step('Увесь ряд', 'Не вдалося отримати останній пост з Instagram'):
-        regular_order = (previous_plan.get('regular_order') or previous_plan.get('order')
-                         or order_after(latest_regular_kind(ig.latest(), state)))
-    assortment_post = posts.get('assortment', {})
-    replaces = assortment_post.get('replaces')
-    order = ['assortment' if kind == replaces else kind for kind in regular_order]
-    # Older state may still refer to the original prepared row for a published post.
-    for post in state['posts'].get(day, {}).values():
+        layout = previous_plan.get('layout')
+        fallback_kind = previous_plan.get('fallback_kind')
+        if layout is None:
+            if previous_plan.get('order') and posts:
+                layout = previous_plan['order']
+                fallback_kind = previous_plan.get('assortment_replaces')
+            else:
+                layout, fallback_kind, warning = row_layout(
+                    state.get('assortment_post_count', 0), history, kind_of(ig.latest()))
+                if warning:
+                    warnings.append(warning)
+    for kind, post in posts.items():
         if 'content' not in post:
-            post['content'] = state['prepared'][post['plan_date']]['record']
+            post['content'] = state['prepared'][post.get('plan_date', day)]['record']
+    fallback = previous_plan.get('assortment_fallback')
+    order = layout
+    if fallback and fallback['kind'] in posts:
+        # A legacy substitution already published cannot be undone on resume.
+        order = [fallback['kind'] if kind == 'assortment' else kind for kind in layout]
     with publication_step('Увесь ряд', 'Не вдалося завантажити каталог сайту або підібрати контент'):
         lib, reader, _, skipped_messages, reader_down = load_lib()
-        lib, plan, video, download_down = select_content(lib, reader, history, posts, workspace)
-    out = P('posts', day)
-    files, texts, selected, issues = build_posts(
-        lib, plan, order, out, len(history), datetime.date.fromisoformat(day),
-        previous_accessories(state, day), posts, video, workspace,
-    )
-    fallback = previous_plan.get('assortment_fallback')
-    record = row_record(plan)
+        order, files, texts, selected, issues, notes, record, new_fallback, video, download_down = row_material(
+            lib, reader, history, state, order, fallback_kind, posts, workspace, P('posts', day), day)
+    fallback = new_fallback or (fallback if fallback and fallback['kind'] in posts else None)
+    warnings.extend(notes)
+    replaces = fallback_kind if 'assortment' in order else None
     count_posts = ('assortment_post_count' in state
                    or previous_plan.get('count_assortment_posts', not posts))
-    slot = next_assortment_slot(state.get('assortment_post_count', 0),
-                                (kind for kind in order if kind in texts and kind in files)) if count_posts else None
-    if slot and not replaces:
-        try:
-            slides, text, skus, artworks = build_assortment(
-                lib, plan, slot, files, selected, posts, state, day, out)
-        except Exception as error:
-            fallback = {'kind': slot, 'reason': error_detail(error)}
-            print(f"Асортимент: {fallback['reason']}", file=sys.stderr)
-        else:
-            replaces = slot
-            order[order.index(slot)] = 'assortment'
-            files.pop(slot, None)
-            texts.pop(slot)
-            selected.pop(slot)
-            if slot == 'reel':
-                files.pop('cover', None)
-                files.pop('reel_thumb_offset', None)
-            files['assortment'] = slides
-            texts['assortment'] = text
-            selected['assortment'] = skus
-            record['assortment_skus'] = artworks
-            fallback = None
     with publication_step('Увесь ряд', 'Не вдалося зберегти матеріали або план публікації'):
         urls = {}
-        carousel_kinds = ('selection', 'news', 'assortment')
+        carousel_kinds = (*CAROUSELS, 'news', 'assortment')
         paths = [path for kind in carousel_kinds for path in files.get(kind, [])]
         if 'cover' in files and not video:
             paths.append(files['cover'])
@@ -445,7 +760,7 @@ def prepare_row(ig, history, state, day, posts, workspace):
             if 'reel' in files and not video:
                 urls.update({kind: raw_url(files[kind], revision) for kind in ('reel', 'cover')})
         bad_captions = [reader.link(entry.id) for entry in skipped_messages if entry.bad_caption]
-        prepared = {'order': order, 'regular_order': regular_order, 'urls': urls,
+        prepared = {'order': order, 'layout': layout, 'fallback_kind': fallback_kind, 'urls': urls,
                     'texts': texts, 'record': record, 'assortment_replaces': replaces,
                     'assortment_fallback': fallback,
                     'count_assortment_posts': count_posts,
@@ -468,7 +783,7 @@ def prepare_row(ig, history, state, day, posts, workspace):
                 write_json(PUBLICATION, state)
                 commit(f'post {day}: record issue notice', [PUBLICATION])
     direct = (video, files['reel_thumb_offset']) if 'reel_thumb_offset' in files else None
-    return prepared, plan['_warn'], direct
+    return prepared, warnings, direct
 
 
 def save_post(state, history, day, kind, media_id, published_at):
@@ -485,13 +800,12 @@ def save_post(state, history, day, kind, media_id, published_at):
         'published_at': published_at.isoformat(),
         'plan_date': day,
         'content': prepared['record'],
+        'row_order': prepared['order'],
         'accessories': prepared.get('accessories', {}).get(kind, []),
     }
-    if prepared.get('count_assortment_posts'):
-        state['assortment_post_count'] = state.get('assortment_post_count', 0) + 1
+    remember_post(state, history, kind, prepared['record'], actual_day, prepared.get('count_assortment_posts'))
     if kind == 'assortment':
         posts[kind]['replaces'] = prepared['assortment_replaces']
-        state['assortment_last_skus'] = prepared['record']['assortment_skus']
     fallback = prepared.get('assortment_fallback')
     if fallback and fallback['kind'] == kind:
         posts[kind]['assortment_fallback_reason'] = fallback['reason']
@@ -499,7 +813,7 @@ def save_post(state, history, day, kind, media_id, published_at):
     paths = [PUBLICATION]
     if row_complete(posts):
         order = sorted(posts, key=lambda key: posts[key]['published_at'])
-        record = dict(used_content(state, actual_day, posts), date=actual_day, order=order,
+        record = dict(history_record(state, actual_day, posts), date=actual_day, order=order,
                       media={key: entry['id'] for key, entry in posts.items()})
         if 'assortment' in posts:
             record['assortment_replaces'] = posts['assortment']['replaces']
@@ -687,7 +1001,8 @@ def publish_row(ig, history, state, day, posts, recovered, workspace):
                 skipped.append(kind)
             continue
         if kind not in texts:
-            continue
+            # Preserve the row order and the existing counter across retries.
+            break
         if last_post:
             elapsed = (datetime.datetime.now(KYIV) - last_post).total_seconds()
             time.sleep(max(0, CFG['gap_minutes'] * 60 - elapsed))
@@ -709,15 +1024,16 @@ def publish_row(ig, history, state, day, posts, recovered, workspace):
         report_assortment_fallback(state, day, kind)
         posts[kind] = {'id': media_id}
         print('опубліковано', TYPES[kind], media_id)
-        if kind == 'reel' and warnings:
-            send_report('\n'.join([*warnings, run_url()]))
+    if warnings:
+        send_report('\n'.join([*warnings, run_url()]))
     report_row(ig, prepared['order'], posts, skipped, state, day)
 
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'preview'
     if cmd == 'preview':
-        preview(int(sys.argv[2]) if len(sys.argv) > 2 else 5)
+        args = [arg for arg in sys.argv[2:] if arg != '--local-only']
+        preview(int(args[0]) if args else 5, local_only='--local-only' in sys.argv[2:])
     elif cmd == 'preview-reel':
         preview_reel(check_instagram=sys.argv[2:] == ['--check-instagram-upload'])
     elif cmd == 'preview-assortment':

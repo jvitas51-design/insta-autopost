@@ -1,0 +1,40 @@
+{
+  "ABN021802": {
+    "artwork": [
+      "ABN-058K",
+      "ABN-056K"
+    ],
+    "source": "2026-12-13 Виробники і стіни/catalog.json"
+  },
+  "ABN030127": {
+    "artwork": [
+      "ABN-1067",
+      "ABN-1064",
+      "ABN-1065"
+    ],
+    "source": "Тест колажів — робочі файли/catalog.json"
+  },
+  "ABN021795": {
+    "artwork": [
+      "ABN-004B",
+      "ABN-005B"
+    ],
+    "source": "Тест колажів — робочі файли/catalog.json"
+  },
+  "ABN03018": {
+    "artwork": [
+      "ABN-1064",
+      "ABN-1059",
+      "ABN-1065"
+    ],
+    "source": "Тест колажів — робочі файли/catalog.json"
+  },
+  "ABN03012": {
+    "artwork": [
+      "ABN-1064",
+      "ABN-1059",
+      "ABN-1058"
+    ],
+    "source": "Тест колажів — робочі файли/catalog.json"
+  }
+}

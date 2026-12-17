@@ -26,9 +26,14 @@ def usable(products, sku):
     return sku in products and type(price_of(products[sku])) in (int, float)
 
 
-def blocks(products, artworks, previous, used, date):
+PREMIUM_EXCLUSIONS = {'ABN0020P', 'ABN0050', 'SP15', 'ABN-KR01'}
+
+
+def blocks(products, artworks, previous, used, date, *, premium=False):
     has_frame_size = any(tuple(sorted(dimensions(p.get('size'))[:2])) == (40, 50) for p in artworks)
     candidates = [sku for sku in ITEMS if usable(products, sku) and (sku != 'RN88' or has_frame_size)]
+    if premium:
+        candidates = [sku for sku in candidates if sku not in PREMIUM_EXCLUSIONS]
     random.shuffle(candidates)
     candidates.sort(key=lambda sku: (sku in previous, sku in used))
     groups = set()

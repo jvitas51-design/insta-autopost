@@ -12,11 +12,20 @@ HISTORY = ROOT / 'state' / 'history.json'
 PUBLICATION = ROOT / 'state' / 'publication.json'
 ALERTS = ROOT / 'state' / 'publication_alerts.json'
 TYPES = {'selection': 'Оновлена підбірка', 'news': 'Новинки', 'reel': 'Рилс',
-         'assortment': 'Асортимент'}
+         'premium': 'Преміум-карусель', 'assortment_cards': 'Асортимент у картках',
+         'assortment': 'Колаж асортименту'}
 STANDARD_TYPES = {'selection', 'news', 'reel'}
+CAROUSELS = ('selection', 'premium', 'assortment_cards')
+COLLAGE_POSITIONS = (4, 15)
 
 
 def row_complete(posts):
+    expected = next((post.get('row_order') for post in posts.values() if post.get('row_order')), None)
+    if expected:
+        return set(expected) <= posts.keys()
+    if 'news' in posts and (('premium' in posts and 'reel' in posts)
+                            or ('assortment_cards' in posts and len(posts) == 3)):
+        return True
     kinds = set(posts)
     replacement = posts.get('assortment', {}).get('replaces')
     if replacement in STANDARD_TYPES:
@@ -26,7 +35,7 @@ def row_complete(posts):
 
 def next_assortment_slot(count, ready):
     return next((kind for offset, kind in enumerate(ready, 1)
-                 if (count + offset) % 18 in (4, 15)), None)
+                 if (count + offset) % 18 in COLLAGE_POSITIONS), None)
 
 
 def read_json(path, default):
