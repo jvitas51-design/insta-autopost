@@ -17,8 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     env:
-      PREVIEW_ROOT: ${{ runner.temp }}/full-preview
-      AUTOPOST_CACHE_DIR: ${{ runner.temp }}/full-preview-cache
       PYTHONDONTWRITEBYTECODE: '1'
       PYTHONUNBUFFERED: '1'
     steps:
@@ -36,6 +34,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Set isolated runner paths
+        run: |
+          echo "PREVIEW_ROOT=$RUNNER_TEMP/full-preview" >> "$GITHUB_ENV"
+          echo "AUTOPOST_CACHE_DIR=$RUNNER_TEMP/full-preview-cache" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: |
           if ! command -v ffmpeg >/dev/null; then
