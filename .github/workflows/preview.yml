@@ -4,8 +4,12 @@ on:
     inputs:
       preview_certificate:
         description: Public certificate for the private preview artifact
-        required: true
+        required: false
         type: string
+      resend_row_one:
+        description: Deliver only the missing row from the original preview
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
-    if: github.ref == 'refs/heads/preview/18-posts-20261217'
+    if: github.ref == 'refs/heads/preview/18-posts-20261217' && !inputs.resend_row_one
     runs-on: ubuntu-latest
     timeout-minutes: 65
     env:
@@ -85,3 +89,21 @@ jobs:
           path: ${{ runner.temp }}/preview.cms
           if-no-files-found: error
           retention-days: 1
+
+  resend:
+    if: github.ref == 'refs/heads/preview/18-posts-20261217' && inputs.resend_row_one
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /app/full_preview_report.py
+          sparse-checkout-cone-mode: false
+      - name: Deliver only row one to Telegram
+        env:
+          TG_REPORT_BOT_TOKEN: ${{ secrets.TG_REPORT_BOT_TOKEN }}
+          TG_REPORT_CHAT_ID: ${{ secrets.TG_REPORT_CHAT_ID }}
+          PREVIEW_ROW_ONE: ${{ secrets.PREVIEW_ROW_ONE_49993603168 }}
+        run: PYTHONPATH=app python3 -c 'from full_preview_report import resend_row_one; raise SystemExit(0 if resend_row_one() else 1)'

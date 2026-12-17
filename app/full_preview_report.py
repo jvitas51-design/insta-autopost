@@ -1,11 +1,11 @@
 """Send only the explicitly labelled preview to the configured report bot."""
+import base64
 import json
 import os
 from pathlib import Path
 from urllib.request import Request,urlopen
 from uuid import uuid4
 
-import main
 
 LABEL = "ПРЕВ'Ю, НЕ ОПУБЛІКОВАНО"
 
@@ -20,7 +20,7 @@ def send(image, text):
 
     field('chat_id',os.environ['TG_REPORT_CHAT_ID'].encode())
     field('caption',text.encode())
-    field('photo',image.read_bytes(),photo=True)
+    field('photo',image,photo=True)
     parts.append(f'--{boundary}--\r\n'.encode())
     try:
         url = 'https://api.telegram.org/bot'+os.environ['TG_REPORT_BOT_TOKEN']+'/sendPhoto'
@@ -32,19 +32,27 @@ def send(image, text):
 
 
 def run():
+    import main
     root = Path(os.environ['PREVIEW_ROOT'])/'deliver'
     rows = json.loads((root/'preview_details.json').read_text(encoding='utf-8'))
     checks = json.loads((root/'verification.json').read_text(encoding='utf-8'))
-    sent = {'grid':send(root/'Сітка Instagram.jpg',f'{LABEL}\nСітка · {checks["counts"]["posts"]} із 18 постів')}
+    sent = {'grid':send((root/'Сітка Instagram.jpg').read_bytes(),f'{LABEL}\nСітка · {checks["counts"]["posts"]} із 18 постів')}
     for i,row in enumerate(rows,1):
         text = [LABEL,f'{row["date"]} · ряд {i}', ' → '.join(main.TYPES[kind] for kind in row['published'])]
         flags = [item for item in checks['findings'] if item['row']==i]
         if flags:
             text.append(f'Відхилень і пропусків у звіті — {len(flags)}.')
-        sent[str(i)] = send(root/f'p{i}'/'Ряд.jpg','\n'.join(text))
+        sent[str(i)] = send((root/f'p{i}'/'Ряд.jpg').read_bytes(),'\n'.join(text))
     (root/'telegram_delivery.json').write_text(json.dumps(sent)+'\n',encoding='utf-8')
     print(f'Telegram: {sum(sent.values())} із {len(sent)} позначених повідомлень.')
     return all(sent.values())
+
+
+def resend_row_one():
+    payload = json.loads(os.environ['PREVIEW_ROW_ONE'])
+    success = send(base64.b64decode(payload['photo'], validate=True),payload['caption'])
+    print('Telegram row 1:', 'confirmed' if success else 'not confirmed')
+    return success
 
 
 if __name__=='__main__':
