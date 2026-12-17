@@ -622,5 +622,167 @@
    "news": "18222167344364977",
    "reel": "18047777402652133"
   }
+ },
+ {
+  "artwork_by_post": {
+   "assortment": [
+    "BS54657",
+    "ABN-0539",
+    "ABN-1053",
+    "ABN-0664",
+    "ABN-1019",
+    "BSB0002",
+    "BSB0001",
+    "BSB0011",
+    "BS5582",
+    "ABN-1065",
+    "ABN-1059",
+    "ABN-1058",
+    "ABN-1015",
+    "ABN-1042",
+    "KHO8662",
+    "KHO8658"
+   ],
+   "news": [
+    "BS53845",
+    "ABN-055K",
+    "ABN-053K",
+    "BS51337",
+    "BS51605",
+    "BS7951",
+    "ABN-046K",
+    "ABN-048K",
+    "ABN-043K",
+    "ABN-052K",
+    "BS28726",
+    "BS51367",
+    "BS54010",
+    "BS54012",
+    "BS29279",
+    "BS34353",
+    "BS51598",
+    "BS51635",
+    "BS3980",
+    "BS29286"
+   ],
+   "assortment_cards": [
+    "BS51868",
+    "BS54355",
+    "BS54440",
+    "BS51927",
+    "BS54442",
+    "BS54286",
+    "BS54438",
+    "BS54622",
+    "BS52779"
+   ]
+  },
+  "round_covers": {
+   "assortment_cards": false
+  },
+  "assortment_skus": [
+   "BS54657",
+   "ABN-0539",
+   "ABN-1053",
+   "ABN-0664",
+   "ABN-1019",
+   "BSB0002",
+   "BSB0001",
+   "BSB0011",
+   "BS5582",
+   "ABN-1065",
+   "ABN-1059",
+   "ABN-1058",
+   "ABN-1015",
+   "ABN-1042",
+   "KHO8662",
+   "KHO8658"
+  ],
+  "collage_cover": [
+   "BS54657",
+   "ABN-0539",
+   "ABN-1053",
+   "ABN-0664"
+  ],
+  "news_first": [
+   "BS53845"
+  ],
+  "news_sets": [
+   "ABN021793",
+   "ABN0393",
+   "ABN021791",
+   "ABN021792",
+   "ABN02044",
+   "ABN02093",
+   "ABN0203",
+   "ABN02003",
+   "ABN0298"
+  ],
+  "news_interiors": [
+   "empty_53",
+   "empty_50",
+   "empty_10",
+   "empty_31",
+   "empty_38",
+   "empty_55",
+   "empty_14",
+   "empty_03",
+   "empty_41",
+   "empty_09"
+  ],
+  "news_slide_artwork": [
+   [
+    "BS53845"
+   ],
+   [
+    "ABN-055K",
+    "ABN-053K"
+   ],
+   [
+    "BS51337",
+    "BS51605",
+    "BS7951"
+   ],
+   [
+    "ABN-046K",
+    "ABN-048K"
+   ],
+   [
+    "ABN-043K",
+    "ABN-052K"
+   ],
+   [
+    "BS28726",
+    "BS51367"
+   ],
+   [
+    "BS54010",
+    "BS54012"
+   ],
+   [
+    "BS29279",
+    "BS34353"
+   ],
+   [
+    "BS51598",
+    "BS51635"
+   ],
+   [
+    "BS3980",
+    "BS29286"
+   ]
+  ],
+  "date": "2026-12-17",
+  "order": [
+   "assortment",
+   "news",
+   "assortment_cards"
+  ],
+  "media": {
+   "assortment": "18131821994298875",
+   "news": "17943308646421259",
+   "assortment_cards": "18133018423864071"
+  },
+  "assortment_replaces": "reel"
  }
 ]
