@@ -1,7 +1,6 @@
 """Сборка картинок для постинга по плану."""
 import os
 from PIL import Image, ImageOps
-from cover import cover_frame
 import cards
 import interiors
 
@@ -17,7 +16,7 @@ def render(lib, plan, outdir, seed=0, kind=None, reel_video=None):
         files['reel'] = str(reel_video) if reel_video else lib.reels[plan['reel']]
         files['cover'] = os.path.join(outdir, 'reel_cover.jpg')
         if reel_video:
-            cover = cover_frame(files['reel'], files['cover'])
+            cover = lib.make_reel_cover(files['reel'], files['cover'], plan['reel_sku'])
         else:
             from shutil import copyfile
             copyfile(lib.local_reel_cover(plan['reel']), files['cover'])
@@ -46,6 +45,10 @@ def render_selection(lib, carousel, outdir, kind):
         carousel.setdefault('_card_metrics', []).append(dict(metrics, slide=slide))
         files.append(path)
     return files
+
+
+class NewsCoverError(ValueError):
+    pass
 
 
 def render_news(lib, plan, outdir, seed):
@@ -81,7 +84,7 @@ def render_news(lib, plan, outdir, seed):
             break
         if image is None:
             if is_first:
-                raise ValueError('У «Новинках» немає обкладинки, що пройшла перевірку')
+                raise NewsCoverError('У «Новинках» немає обкладинки, що пройшла перевірку')
             plan.setdefault('_interior_failures', []).append({
                 'set': entry['sku'], 'skus': skus, 'reason': 'Жоден варіант інтер’єру не пройшов перевірку'})
             continue
@@ -98,5 +101,6 @@ def render_news(lib, plan, outdir, seed):
     plan['news_interiors'] = [name for name,_ in placed]
     plan['news_slide_artwork'] = [skus for _,skus in placed]
     plan['news_sets'] = ([plan['_first_set']['sku']] if plan['_first_set'] else []) + [entry['sku'] for entry in retained]
+    plan['news_set_items'] = ([list(placed[0][1])] if plan['_first_set'] else []) + [list(entry['items']) for entry in retained]
     plan['artwork']['news'] = [sku for _,skus in placed for sku in skus]
     return files

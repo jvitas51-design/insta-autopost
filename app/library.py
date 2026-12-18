@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 from PIL import Image, ImageOps
 
 from cover import cover_frame
+from artwork_titles import cardboard_coloring
 import artwork
 import palette
 from posting_state import read_json, write_json
@@ -60,6 +61,14 @@ BRUSHME = ('BS', 'KBS', 'BSB', 'RC', 'RBS', 'RCB', 'SBS', 'PBS', 'RBSB', 'SQ')
 OWN = 'Art by Numbers'
 IDEYKA = 'Ідейка'
 OTHER = 'Інший виробник'
+
+
+def artwork_exclusion(product):
+    if in_category(product, MOSAIC_CATEGORY):
+        return 'Алмазна мозаїка'
+    if cardboard_coloring(product):
+        return 'Розмальовка на картоні'
+    return None
 
 
 def maker(sku):
@@ -261,9 +270,9 @@ class Library:
         candidates = {sku for sku, product in self.available.items()
                       if product.get('kind') == 'single' and in_category(product, PAINTING_CATEGORY)
                       and not SMALL_ARTICUL.fullmatch(sku)}
-        mosaic = {sku for sku in candidates if in_category(self.products[sku], MOSAIC_CATEGORY)}
         related = {base_sku(sku) for sku in candidates if base_sku(sku) in self.products}
-        measurable = sorted((related | candidates) - mosaic)
+        excluded = {sku: artwork_exclusion(self.products[sku]) for sku in related | candidates}
+        measurable = sorted(sku for sku, reason in excluded.items() if reason is None)
         with ThreadPoolExecutor(max_workers=8) as workers:
             measurements = dict(zip(measurable, workers.map(self.measure, measurable)))
         write_json(CACHE / 'canvas_profiles.json', self.profiles)
@@ -292,8 +301,9 @@ class Library:
             actual = artwork.proportions(profile) if profile else None
             owner = maker(sku)
             error = None
-            if sku in mosaic or (premium and in_category(classic.get('product', {}), MOSAIC_CATEGORY)):
-                error = 'Алмазна мозаїка, виключена з усіх постів'
+            excluded_reason = excluded.get(sku) or (artwork_exclusion(classic.get('product', {})) if premium else None)
+            if excluded_reason:
+                error = f'{excluded_reason}, виключено з усіх постів'
             elif not values or not values[0] or (shape == 'rect' and (len(values) < 2 or not values[1])):
                 error = 'Немає придатного розміру на сайті'
             elif actual is None:
@@ -308,8 +318,8 @@ class Library:
                                       abs(actual[0] / actual[1] - 1) <= .025 else
                                       'horizontal' if actual and actual[0] > actual[1] else 'vertical'),
                          premium=premium, owned=owner == OWN, maker=owner, author=is_author(product),
-                         card_error=('Немає чорної основи для Ідейки' if owner == IDEYKA and entry['badges']['Black Canvas']
-                                     else 'Виробник не підтримується у каруселях з картками' if owner == OTHER else None),
+                         card_error=('Немає чорної основи для Ідейки'
+                                     if owner == IDEYKA and entry['badges']['Black Canvas'] else None),
                          new='new' in (product.get('label') or {}))
             if not error and entry['candidate']:
                 try:
@@ -368,14 +378,21 @@ class Library:
                 self.media_colours[key] = palette.grid_features(ImageOps.fit(ImageOps.exif_transpose(image), (400, 400)))
         return self.media_colours[key]
 
+    def make_reel_cover(self, video, path, sku):
+        try:
+            reference = self.canvas(sku) if sku in self.paintings else None
+        except (OSError, ValueError, ProductDataError):
+            reference = None
+        return cover_frame(str(video), str(path), reference=reference)
+
     def local_reel_cover(self, asset):
         source = Path(self.reels[asset])
-        folder = CACHE / 'local_reel_covers'
+        folder = CACHE / 'local_reel_covers_centered_v2'
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f'{asset}-{source.stat().st_mtime_ns}.jpg'
         if not path.is_file():
             temporary = path.with_suffix('.tmp.jpg')
-            cover_frame(str(source), str(temporary))
+            self.make_reel_cover(source, temporary, self.reel_sku(asset))
             temporary.replace(path)
         return path
 
@@ -417,10 +434,12 @@ class Library:
                 continue
             parts = [part.get('product') or {} for part in product.get('kitProducts') or []]
             items = [part.get('articul') for part in parts]
-            if (in_category(product, MOSAIC_CATEGORY) or any(
-                    in_category(part, MOSAIC_CATEGORY) or in_category(self.products.get(sku, {}), MOSAIC_CATEGORY)
-                    for sku, part in zip(items, parts))):
-                self.excluded_kits[product['articul']] = 'Набір містить алмазну мозаїку'
+            exclusion = artwork_exclusion(product) or next((
+                reason for sku, part in zip(items, parts)
+                if (reason := artwork_exclusion(part) or artwork_exclusion(self.products.get(sku, {})))
+            ), None)
+            if exclusion:
+                self.excluded_kits[product['articul']] = f'Набір відхилено: {exclusion.lower()}'
                 continue
             price = price_of(product)
             name = (product.get('name') or {}).get('ua')

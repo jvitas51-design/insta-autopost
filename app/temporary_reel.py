@@ -1,4 +1,4 @@
-"""Expose a selected video briefly only when direct upload failed."""
+"""Temporarily host a selected Reels cover and optionally its video."""
 import os
 import subprocess
 from contextlib import contextmanager
@@ -33,7 +33,7 @@ def cleanup():
 
 
 @contextmanager
-def temporary_url(path):
+def temporary_assets():
     run_id = os.environ['GITHUB_RUN_ID']
     attempt = os.environ['GITHUB_RUN_ATTEMPT']
     tag = f'autopost-video-{run_id}-{attempt}'
@@ -42,8 +42,10 @@ def temporary_url(path):
     try:
         _gh('release', 'create', tag, '--prerelease', '--latest=false',
             '--title', 'Temporary Instagram upload', '--target', os.environ['GITHUB_SHA'])
-        _gh('release', 'upload', tag, str(path))
-        yield f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/{quote(Path(path).name)}"
+        def upload(path):
+            _gh('release', 'upload', tag, str(path))
+            return f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/{quote(Path(path).name)}"
+        yield upload
     finally:
         cleanup()
 

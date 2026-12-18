@@ -81,17 +81,18 @@ def price_text(price):
 def selection(paintings, products, style='classic', assortment_title=0):
     groups = {}
     for number, painting in enumerate(paintings, 2):
-        pair = painting['size'], price_text(painting['price'])
+        pair = painting['size'], painting['price']
         groups.setdefault(pair, []).append(str(number))
     lines = []
     for (size, price), numbers in groups.items():
-        index = f'№{", ".join(numbers)} - '
-        lines.append(f'{index}{size} - \U0001F3F7\uFE0F{price} грн')
+        index = f'№{", ".join(numbers)} - ' if len(groups) > 1 else ''
+        lines.append(f'{index}{size} - \U0001F3F7\uFE0F{price_text(price)} грн')
     prices = '\n'.join(lines)
     if style == 'premium':
         return '\n\n'.join((PREMIUM_HEAD, PREMIUM_INTRO, prices, PREMIUM_KIT))
     if style == 'assortment_cards':
-        cta = 'Такі картини розбирають швидко, тож якщо сподобалась - пишіть номер у директ \U0001F48C'
+        detail = 'номер' if len(groups) > 1 else 'нам'
+        cta = f'Такі картини розбирають швидко, тож якщо сподобалась - пишіть {detail} у директ \U0001F48C'
         return '\n\n'.join((ASSORTMENT_HEADS[assortment_title], prices, kit_info(products), cta))
     head = AUTHOR_HEAD if style == 'author' else CLASSIC_HEAD
     return '\n\n'.join((head, prices, kit_info(products)))
