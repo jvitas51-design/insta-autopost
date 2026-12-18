@@ -5,13 +5,16 @@ from functools import lru_cache
 import hashlib
 import json
 from itertools import combinations
+from heapq import heappop, heappush
+
+from artwork_titles import artwork_title, pair_conflict
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 import palette
-from library import OWN, ROOT, ProductDataError, maker, painting_image
+from library import ROOT, ProductDataError, painting_image
 
 THEMES = {
     'osinnii-nastrii', 'dukhovna-kolektsiia', 'chorna-kolektsiia', 'hroshova-kolektsiia',
@@ -45,7 +48,7 @@ class Painting:
     canvas: Image.Image
     colour: dict
     themes: tuple
-    style: tuple
+    style: str
 
     @property
     def sku(self):
@@ -63,7 +66,6 @@ class Collage:
     paintings: tuple
     theme: str
     score: float
-    stock_floor: int = 2
 
     @property
     def uniform(self):
@@ -81,15 +83,14 @@ def collage_style(product):
     photo = painting_image(product)
     if not review or not photo or hashlib.sha256(photo.encode()).hexdigest() != review['photo']:
         return None
-    # Lettering and pictorial style must both match within a collage.
-    return review['style'], review['lettering']
+    return review['style']
 
 
-def candidates(lib, excluded, stock_floor=2):
+def candidates(lib, excluded):
     paintings, picked = [], set()
     for sku, entry in lib.card_paintings.items():
         product = entry['product']
-        if (lib.identity(sku) in excluded | picked or product['availableForSale'] < stock_floor or entry['premium']
+        if (lib.identity(sku) in excluded | picked or product['availableForSale'] <= 0 or entry['premium']
                 or entry['orientation'] not in ('vertical', 'horizontal')):
             continue
         style = collage_style(product)
@@ -164,10 +165,37 @@ def ordered_assignment(cost):
     return chosen[::-1]
 
 
+def compatible_assignment(cost, conflicts):
+    if not conflicts:
+        return ordered_assignment(cost)
+    pending, seen = [], set()
+
+    def add(banned):
+        if banned in seen:
+            return
+        seen.add(banned)
+        trial = cost.copy()
+        trial[:, list(banned)] = np.inf
+        result = ordered_assignment(trial)
+        if result is not None:
+            score = float(cost[np.arange(len(result)), result].sum())
+            heappush(pending, (score, tuple(result), tuple(sorted(banned))))
+
+    add(frozenset())
+    while pending:
+        _, chosen, banned = heappop(pending)
+        conflict = next((pair for pair in combinations(chosen, 2) if pair in conflicts), None)
+        if not conflict:
+            return chosen
+        for column in conflict:
+            add(frozenset((*banned, column)))
+    return None
+
+
 class Selection:
     def __init__(self, items):
         self.items = sorted(items, key=lambda p: (-p.colour['light'], p.sku))
-        self.owned = np.array([maker(p.sku)==OWN for p in self.items], dtype=bool)
+        self.titles = [artwork_title(p.product) for p in self.items]
         self.ratios = np.array([p.canvas.width / p.canvas.height for p in self.items])
         self.gamma = np.zeros((len(items), len(items)))
         for i, j in combinations(range(len(items)), 2):
@@ -182,7 +210,7 @@ class Selection:
                 self.fits[boxes] = np.where(((target>1)==(ratios>1)) & (crop<=.10), crop, np.inf)
 
     def best(self, indices, layout, theme, uniform_only=False):
-        if len(indices) < layout or len({self.owned[i] for i in indices}) < 2:
+        if len(indices) < layout:
             return None
         by_pair = defaultdict(list)
         for i in sorted(indices):
@@ -192,10 +220,10 @@ class Selection:
         for group in groups:
             if len(group) < layout:
                 continue
-            ownership = self.owned[group]
-            if ownership.all() or not ownership.any():
-                continue
             gamma = self.gamma[np.ix_(group, group)]
+            conflicts = {(i,j) for i,j in combinations(range(len(group)), 2)
+                         if pair_conflict(self.items[group[i]].sku, self.items[group[j]].sku,
+                                          self.titles[group[i]], self.titles[group[j]])}
             seen = {}
             for boxes in geometries(layout):
                 crops = self.fits[boxes][:,group]
@@ -209,35 +237,29 @@ class Selection:
                 seen[key] = lower
                 for colours in gamma:
                     adjusted = crops*.2 + colours
-                    result = ordered_assignment(adjusted)
+                    result = compatible_assignment(adjusted, conflicts)
                     if result is None:
                         continue
-                    if len(set(ownership[result])) < 2:
-                        alternative = []
-                        possible = np.flatnonzero((ownership != ownership[result[0]]) & fit.any(axis=0))
-                        for peg in possible:
-                            trial = adjusted.copy()
-                            # Force this design into any fitting slot, without clipping colours.
-                            trial[:,peg] -= layout*(1+float(adjusted[fit].max()))
-                            chosen = ordered_assignment(trial)
-                            if chosen is not None and peg in chosen and len(set(ownership[chosen])) == 2:
-                                alternative.append(chosen)
-                        if not alternative:
-                            continue
-                        result = min(alternative, key=lambda values: adjusted[np.arange(layout),values].sum())
                     pairwise = gamma[np.ix_(result,result)]
                     score = float(pairwise.max() + pairwise.sum()/(layout*(layout-1)))
-                    rank = (score, crops[np.arange(layout),result].mean(), sum(ownership[result]))
+                    rank = (score, crops[np.arange(layout),result].mean())
                     if best is None or rank < best_rank:
                         paintings = tuple(self.items[group[j]] for j in result)
                         best, best_rank = Collage(layout, boxes, paintings, theme, score), rank
         return best
 
-    def build(self, cover_colours):
+    def build(self, cover_colours, *, exclude=(), exclude_themes=()):
         pools = defaultdict(lambda: defaultdict(set))
         for i, painting in enumerate(self.items):
+            if painting.sku in exclude:
+                continue
             for theme in painting.themes:
-                pools[theme][painting.style].add(i)
+                if theme.rsplit('/', 1)[-1] in exclude_themes:
+                    continue
+                if painting.style != 'мультяшна й дитяча':
+                    pools[theme]['general'].add(i)
+                if painting.style != 'реалістична':
+                    pools[theme]['kids'].add(i)
 
         @lru_cache(maxsize=2048)
         def best_slide(theme, excluded, uniform=False):
@@ -306,24 +328,9 @@ class Selection:
         return best
 
 
-def build(lib, excluded, previous, cover_colours, *, floors=(2, 1)):
-    unavailable = excluded | {lib.identity(sku) for sku in previous}
-    best = []
-    for stock_floor in floors:
-        selection = Selection(candidates(lib, unavailable, stock_floor))
-        try:
-            collages = selection.build(cover_colours)
-        except Unavailable:
-            if stock_floor == floors[-1] and not best:
-                raise
-        else:
-            if len(collages) > len(best):
-                for collage in collages:
-                    collage.stock_floor = stock_floor
-                best = collages
-            if len(best) == MAX_COLLAGES:
-                break
-    return best
+def build(lib, excluded, previous, cover_colours, *, exclude_themes=()):
+    unavailable = set(excluded) | {lib.identity(sku) for sku in previous}
+    return Selection(candidates(lib, unavailable)).build(cover_colours, exclude_themes=exclude_themes)
 
 
 def cover_image(collage):

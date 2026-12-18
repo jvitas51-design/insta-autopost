@@ -93,9 +93,10 @@ class IG:
         self.wait(cid)
         return cid
 
-    def prepare_reel_upload(self, path, caption, thumb_offset):
+    def prepare_reel_upload(self, path, caption, thumb_offset, *, cover_url=None):
+        cover = {'cover_url': cover_url} if cover_url else {'thumb_offset': thumb_offset}
         container = self.post(f'{self.id}/media', media_type='REELS', upload_type='resumable',
-                              caption=caption, share_to_feed='true', thumb_offset=thumb_offset)
+                              caption=caption, share_to_feed='true', **cover)
         cid = container['id']
         endpoint = urllib.parse.urlsplit(container.get('uri') or
                                        f'https://rupload.facebook.com/ig-api-upload/{V}/{cid}')
