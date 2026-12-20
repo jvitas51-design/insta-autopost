@@ -9283,5 +9283,11 @@
   ]
  },
  "assortment_title_next": 1,
- "assortment_maker_next": "Ідейка"
+ "assortment_maker_next": "Ідейка",
+ "inflight": {
+  "plan_date": "2026-12-20",
+  "kind": "news",
+  "container": "18138089839832218",
+  "requested_at": "2026-12-20T18:41:55.076340+02:00"
+ }
 }
