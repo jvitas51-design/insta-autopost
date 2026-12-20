@@ -784,5 +784,211 @@
    "assortment_cards": "18133018423864071"
   },
   "assortment_replaces": "reel"
+ },
+ {
+  "artwork_by_post": {
+   "reel": [
+    "ABN-1060"
+   ],
+   "news": [
+    "BS54660",
+    "KHO3310",
+    "BSB0034",
+    "BSB0039",
+    "BSB0040",
+    "RCB00113M",
+    "RCB00115M",
+    "BSB0009",
+    "BSB0035",
+    "BSB0038",
+    "BS54505",
+    "BS54723",
+    "RCB00112M",
+    "RCB00114M",
+    "RCB00122M",
+    "KHO8505",
+    "KHO8506",
+    "BS33249",
+    "BS40542",
+    "BS54665",
+    "BS54406",
+    "BSB0013",
+    "BS53944",
+    "BS54645",
+    "BS54720"
+   ],
+   "selection": [
+    "ABN-023K",
+    "ABN-003B",
+    "ABN-006B",
+    "ABN-009K",
+    "ABN-012K",
+    "ABN-057K",
+    "ABN-064K",
+    "ABN-1029",
+    "ABN-1047"
+   ]
+  },
+  "round_covers": {
+   "reel": false,
+   "selection": true
+  },
+  "reel_history": [
+   {
+    "reel": 14,
+    "reel_sku": "ABN-1060"
+   }
+  ],
+  "reel": 14,
+  "reel_sku": "ABN-1060",
+  "news_first": [
+   "BS54660",
+   "KHO3310"
+  ],
+  "news_sets": [
+   "custom:BS54660|KHO3310",
+   "custom:BSB0034|BSB0039|BSB0040",
+   "custom:RCB00113M|RCB00115M",
+   "custom:BSB0009|BSB0035|BSB0038",
+   "custom:BS54505|BS54723",
+   "custom:RCB00112M|RCB00114M|RCB00122M",
+   "custom:KHO8505|KHO8506",
+   "custom:BS33249|BS40542|BS54665",
+   "custom:BS54406|BSB0013",
+   "custom:BS53944|BS54645|BS54720"
+  ],
+  "news_interiors": [
+   "empty_01",
+   "empty_77",
+   "empty_02",
+   "empty_09",
+   "empty_21",
+   "empty_13",
+   "empty_12",
+   "empty_19",
+   "empty_11",
+   "empty_04"
+  ],
+  "news_slide_artwork": [
+   [
+    "BS54660",
+    "KHO3310"
+   ],
+   [
+    "BSB0034",
+    "BSB0039",
+    "BSB0040"
+   ],
+   [
+    "RCB00113M",
+    "RCB00115M"
+   ],
+   [
+    "BSB0009",
+    "BSB0035",
+    "BSB0038"
+   ],
+   [
+    "BS54505",
+    "BS54723"
+   ],
+   [
+    "RCB00112M",
+    "RCB00114M",
+    "RCB00122M"
+   ],
+   [
+    "KHO8505",
+    "KHO8506"
+   ],
+   [
+    "BS33249",
+    "BS40542",
+    "BS54665"
+   ],
+   [
+    "BS54406",
+    "BSB0013"
+   ],
+   [
+    "BS53944",
+    "BS54645",
+    "BS54720"
+   ]
+  ],
+  "news_set_items": [
+   [
+    "BS54660",
+    "KHO3310"
+   ],
+   [
+    "BSB0034",
+    "BSB0039",
+    "BSB0040"
+   ],
+   [
+    "RCB00113M",
+    "RCB00115M"
+   ],
+   [
+    "BSB0009",
+    "BSB0035",
+    "BSB0038"
+   ],
+   [
+    "BS54505",
+    "BS54723"
+   ],
+   [
+    "RCB00112M",
+    "RCB00114M",
+    "RCB00122M"
+   ],
+   [
+    "KHO8505",
+    "KHO8506"
+   ],
+   [
+    "BS33249",
+    "BS40542",
+    "BS54665"
+   ],
+   [
+    "BS54406",
+    "BSB0013"
+   ],
+   [
+    "BS53944",
+    "BS54645",
+    "BS54720"
+   ]
+  ],
+  "selection": [
+   "ABN-023K",
+   "ABN-003B",
+   "ABN-006B",
+   "ABN-009K",
+   "ABN-012K",
+   "ABN-057K",
+   "ABN-064K",
+   "ABN-1029",
+   "ABN-1047"
+  ],
+  "carousel_photos": [
+   "ABN-023K"
+  ],
+  "photo": "ABN-023K",
+  "photo_sku": "ABN-023K",
+  "date": "2026-12-20",
+  "order": [
+   "reel",
+   "news",
+   "selection"
+  ],
+  "media": {
+   "reel": "17979910209071439",
+   "news": "18038887544855428",
+   "selection": "18085521929385535"
+  }
  }
 ]
