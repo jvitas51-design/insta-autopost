@@ -433,7 +433,8 @@ def fallback_post(lib, reader, history, state, slot, occupied, colours,
     state_classic = dict(state,classic_author_next=False)
     used = dict(posts)
     used.update({kind:{'accessories':skus} for kind,skus in selected.items()})
-    for kind in ('selection','reel'):
+    fallback_order = ('reel', 'selection') if slot == 'assortment' else ('selection', 'reel')
+    for kind in fallback_order:
         candidate_lib,plan,video,_ = select_content(
             lib,reader,history,state_classic,[kind],workspace,
             forbidden=occupied,block=block,colours=colours,layout=[kind])
