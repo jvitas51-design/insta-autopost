@@ -1,56 +1,59 @@
+Telegram is having internal issues TimeoutError: Timeout while fetching data (caused by InvokeWithoutUpdatesRequest(GetFileRequest))
+Telegram is having internal issues TimeoutError: Timeout while fetching data (caused by InvokeWithoutUpdatesRequest(GetFileRequest))
 Обкладинка reel-20 без зсуву. Оцінені краї полотна виходять за кадр або мають неправдоподібні пропорції.
-[main 386f21b] post 2026-12-20: media
+Telegram is having internal issues TimeoutError: Timeout while fetching data (caused by InvokeWithoutUpdatesRequest(GetFileRequest))
+[main 5186bf3] post 2026-12-23: media
  20 files changed, 0 insertions(+), 0 deletions(-)
- create mode 100644 posts/2026-12-20/news_01.jpg
- create mode 100644 posts/2026-12-20/news_02.jpg
- create mode 100644 posts/2026-12-20/news_03.jpg
- create mode 100644 posts/2026-12-20/news_04.jpg
- create mode 100644 posts/2026-12-20/news_05.jpg
- create mode 100644 posts/2026-12-20/news_06.jpg
- create mode 100644 posts/2026-12-20/news_07.jpg
- create mode 100644 posts/2026-12-20/news_08.jpg
- create mode 100644 posts/2026-12-20/news_09.jpg
- create mode 100644 posts/2026-12-20/news_10.jpg
- create mode 100644 posts/2026-12-20/selection_01.jpg
- create mode 100644 posts/2026-12-20/selection_02.jpg
- create mode 100644 posts/2026-12-20/selection_03.jpg
- create mode 100644 posts/2026-12-20/selection_04.jpg
- create mode 100644 posts/2026-12-20/selection_05.jpg
- create mode 100644 posts/2026-12-20/selection_06.jpg
- create mode 100644 posts/2026-12-20/selection_07.jpg
- create mode 100644 posts/2026-12-20/selection_08.jpg
- create mode 100644 posts/2026-12-20/selection_09.jpg
- create mode 100644 posts/2026-12-20/selection_10.jpg
+ create mode 100644 posts/2026-12-23/news_01.jpg
+ create mode 100644 posts/2026-12-23/news_02.jpg
+ create mode 100644 posts/2026-12-23/news_03.jpg
+ create mode 100644 posts/2026-12-23/news_04.jpg
+ create mode 100644 posts/2026-12-23/news_05.jpg
+ create mode 100644 posts/2026-12-23/news_06.jpg
+ create mode 100644 posts/2026-12-23/news_07.jpg
+ create mode 100644 posts/2026-12-23/news_08.jpg
+ create mode 100644 posts/2026-12-23/news_09.jpg
+ create mode 100644 posts/2026-12-23/news_10.jpg
+ create mode 100644 posts/2026-12-23/premium_01.jpg
+ create mode 100644 posts/2026-12-23/premium_02.jpg
+ create mode 100644 posts/2026-12-23/premium_03.jpg
+ create mode 100644 posts/2026-12-23/premium_04.jpg
+ create mode 100644 posts/2026-12-23/premium_05.jpg
+ create mode 100644 posts/2026-12-23/premium_06.jpg
+ create mode 100644 posts/2026-12-23/premium_07.jpg
+ create mode 100644 posts/2026-12-23/premium_08.jpg
+ create mode 100644 posts/2026-12-23/premium_09.jpg
+ create mode 100644 posts/2026-12-23/premium_10.jpg
 To https://github.com/jvitas51-design/insta-autopost
-   33012cd..386f21b  main -> main
-[main 3e755c8] post 2026-12-20: prepare row
- 1 file changed, 1579 insertions(+)
+   29ee379..5186bf3  main -> main
+[main 6039bd8] post 2026-12-23: prepare row
+ 1 file changed, 1535 insertions(+)
 To https://github.com/jvitas51-design/insta-autopost
-   386f21b..3e755c8  main -> main
-[main b775413] post 2026-12-20: reel ready to publish
+   5186bf3..6039bd8  main -> main
+[main fe994a4] post 2026-12-23: premium ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   3e755c8..b775413  main -> main
-[main 3a99129] post 2026-12-20: reel published
- 1 file changed, 1528 insertions(+), 8 deletions(-)
+   6039bd8..fe994a4  main -> main
+[main 21496cd] post 2026-12-23: premium published
+ 1 file changed, 1950 insertions(+), 145 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   b775413..3a99129  main -> main
-[main c7e3681] post 2026-12-20: news ready to publish
+   fe994a4..21496cd  main -> main
+[main f490a49] post 2026-12-23: news ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   3a99129..c7e3681  main -> main
-[main 9ed648b] post 2026-12-20: news published
- 1 file changed, 1526 insertions(+), 8 deletions(-)
+   21496cd..f490a49  main -> main
+[main 1116f65] post 2026-12-23: news published
+ 1 file changed, 1482 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   c7e3681..9ed648b  main -> main
-[main d3767a6] post 2026-12-20: selection ready to publish
+   f490a49..1116f65  main -> main
+[main 06d030b] post 2026-12-23: reel ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   9ed648b..d3767a6  main -> main
-[main a9a2b3c] post 2026-12-20: selection published
- 2 files changed, 2139 insertions(+), 86 deletions(-)
+   1116f65..06d030b  main -> main
+[main 3cc79a4] post 2026-12-23: reel published
+ 2 files changed, 1666 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   d3767a6..a9a2b3c  main -> main
-опубліковано Рилс 17979910209071439
-опубліковано Новинки 18038887544855428
-опубліковано Оновлена підбірка 18085521929385535
+   06d030b..3cc79a4  main -> main
+опубліковано Преміум-карусель 18137191366763408
+опубліковано Новинки 18002113218059340
+опубліковано Рилс 18123283475081339
