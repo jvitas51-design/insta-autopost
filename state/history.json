@@ -990,5 +990,189 @@
    "news": "18038887544855428",
    "selection": "18085521929385535"
   }
+ },
+ {
+  "artwork_by_post": {
+   "premium": [
+    "ABN-013KP",
+    "ABN-004BP",
+    "ABN-005BP",
+    "ABN-032KP",
+    "ABN-034KP",
+    "ABN-036KP",
+    "ABN-041KP",
+    "ABN-050KP",
+    "ABN-0733P"
+   ],
+   "news": [
+    "BS52172",
+    "BSB0037",
+    "BSB0050",
+    "BS51868",
+    "BS54355",
+    "BS54442",
+    "BSB0001",
+    "BSB0011",
+    "BS54170",
+    "BS54624",
+    "BS54629",
+    "ABN-0944",
+    "KHO8558",
+    "BS51927",
+    "BS54286",
+    "KHO5743",
+    "BS53930",
+    "KHO8504",
+    "BS34803",
+    "BS52498",
+    "BS54515",
+    "ABN-007K",
+    "ABN-049K"
+   ],
+   "reel": [
+    "ABN-1040"
+   ]
+  },
+  "round_covers": {
+   "premium": true,
+   "reel": false
+  },
+  "reel_history": [
+   {
+    "reel": 16,
+    "reel_sku": "ABN-1040"
+   }
+  ],
+  "news_first": [
+   "BS52172"
+  ],
+  "news_sets": [
+   "custom:BSB0037|BSB0050",
+   "custom:BS51868|BS54355|BS54442",
+   "custom:BSB0001|BSB0011",
+   "custom:BS54170|BS54624|BS54629",
+   "custom:ABN-0944|KHO8558",
+   "custom:BS51927|BS54286|KHO5743",
+   "custom:BS53930|KHO8504",
+   "custom:BS34803|BS52498|BS54515",
+   "custom:ABN-007K|ABN-049K"
+  ],
+  "news_interiors": [
+   "empty_21",
+   "empty_33",
+   "empty_19",
+   "empty_26",
+   "empty_77",
+   "empty_29",
+   "empty_62",
+   "empty_05",
+   "empty_04",
+   "empty_34"
+  ],
+  "news_slide_artwork": [
+   [
+    "BS52172"
+   ],
+   [
+    "BSB0037",
+    "BSB0050"
+   ],
+   [
+    "BS51868",
+    "BS54355",
+    "BS54442"
+   ],
+   [
+    "BSB0001",
+    "BSB0011"
+   ],
+   [
+    "BS54170",
+    "BS54624",
+    "BS54629"
+   ],
+   [
+    "ABN-0944",
+    "KHO8558"
+   ],
+   [
+    "BS51927",
+    "BS54286",
+    "KHO5743"
+   ],
+   [
+    "BS53930",
+    "KHO8504"
+   ],
+   [
+    "BS34803",
+    "BS52498",
+    "BS54515"
+   ],
+   [
+    "ABN-007K",
+    "ABN-049K"
+   ]
+  ],
+  "news_set_items": [
+   [
+    "BSB0037",
+    "BSB0050"
+   ],
+   [
+    "BS51868",
+    "BS54355",
+    "BS54442"
+   ],
+   [
+    "BSB0001",
+    "BSB0011"
+   ],
+   [
+    "BS54170",
+    "BS54624",
+    "BS54629"
+   ],
+   [
+    "ABN-0944",
+    "KHO8558"
+   ],
+   [
+    "BS51927",
+    "BS54286",
+    "KHO5743"
+   ],
+   [
+    "BS53930",
+    "KHO8504"
+   ],
+   [
+    "BS34803",
+    "BS52498",
+    "BS54515"
+   ],
+   [
+    "ABN-007K",
+    "ABN-049K"
+   ]
+  ],
+  "reel": 16,
+  "reel_sku": "ABN-1040",
+  "carousel_photos": [
+   "ABN-013K"
+  ],
+  "photo": "ABN-013K",
+  "photo_sku": "ABN-013K",
+  "date": "2026-12-23",
+  "order": [
+   "premium",
+   "news",
+   "reel"
+  ],
+  "media": {
+   "premium": "18137191366763408",
+   "news": "18002113218059340",
+   "reel": "18123283475081339"
+  }
  }
 ]
