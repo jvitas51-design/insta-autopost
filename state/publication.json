@@ -24353,5 +24353,11 @@
  },
  "assortment_title_next": 0,
  "assortment_maker_next": "Ідейка",
- "classic_author_next": true
+ "classic_author_next": true,
+ "inflight": {
+  "plan_date": "2026-12-26",
+  "kind": "assortment",
+  "container": "18138588550832218",
+  "requested_at": "2026-12-26T18:14:53.524730+02:00"
+ }
 }
