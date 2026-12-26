@@ -1,59 +1,65 @@
-Telegram is having internal issues TimeoutError: Timeout while fetching data (caused by InvokeWithoutUpdatesRequest(GetFileRequest))
-Telegram is having internal issues TimeoutError: Timeout while fetching data (caused by InvokeWithoutUpdatesRequest(GetFileRequest))
-Обкладинка reel-20 без зсуву. Оцінені краї полотна виходять за кадр або мають неправдоподібні пропорції.
-Telegram is having internal issues TimeoutError: Timeout while fetching data (caused by InvokeWithoutUpdatesRequest(GetFileRequest))
-[main 5186bf3] post 2026-12-23: media
- 20 files changed, 0 insertions(+), 0 deletions(-)
- create mode 100644 posts/2026-12-23/news_01.jpg
- create mode 100644 posts/2026-12-23/news_02.jpg
- create mode 100644 posts/2026-12-23/news_03.jpg
- create mode 100644 posts/2026-12-23/news_04.jpg
- create mode 100644 posts/2026-12-23/news_05.jpg
- create mode 100644 posts/2026-12-23/news_06.jpg
- create mode 100644 posts/2026-12-23/news_07.jpg
- create mode 100644 posts/2026-12-23/news_08.jpg
- create mode 100644 posts/2026-12-23/news_09.jpg
- create mode 100644 posts/2026-12-23/news_10.jpg
- create mode 100644 posts/2026-12-23/premium_01.jpg
- create mode 100644 posts/2026-12-23/premium_02.jpg
- create mode 100644 posts/2026-12-23/premium_03.jpg
- create mode 100644 posts/2026-12-23/premium_04.jpg
- create mode 100644 posts/2026-12-23/premium_05.jpg
- create mode 100644 posts/2026-12-23/premium_06.jpg
- create mode 100644 posts/2026-12-23/premium_07.jpg
- create mode 100644 posts/2026-12-23/premium_08.jpg
- create mode 100644 posts/2026-12-23/premium_09.jpg
- create mode 100644 posts/2026-12-23/premium_10.jpg
+[main f50bf81] post 2026-12-26: media
+ 30 files changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 posts/2026-12-26/assortment_01.jpg
+ create mode 100644 posts/2026-12-26/assortment_02.jpg
+ create mode 100644 posts/2026-12-26/assortment_03.jpg
+ create mode 100644 posts/2026-12-26/assortment_04.jpg
+ create mode 100644 posts/2026-12-26/assortment_05.jpg
+ create mode 100644 posts/2026-12-26/assortment_06.jpg
+ create mode 100644 posts/2026-12-26/assortment_07.jpg
+ create mode 100644 posts/2026-12-26/assortment_08.jpg
+ create mode 100644 posts/2026-12-26/assortment_09.jpg
+ create mode 100644 posts/2026-12-26/assortment_10.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_01.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_02.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_03.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_04.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_05.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_06.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_07.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_08.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_09.jpg
+ create mode 100644 posts/2026-12-26/assortment_cards_10.jpg
+ create mode 100644 posts/2026-12-26/news_01.jpg
+ create mode 100644 posts/2026-12-26/news_02.jpg
+ create mode 100644 posts/2026-12-26/news_03.jpg
+ create mode 100644 posts/2026-12-26/news_04.jpg
+ create mode 100644 posts/2026-12-26/news_05.jpg
+ create mode 100644 posts/2026-12-26/news_06.jpg
+ create mode 100644 posts/2026-12-26/news_07.jpg
+ create mode 100644 posts/2026-12-26/news_08.jpg
+ create mode 100644 posts/2026-12-26/news_09.jpg
+ create mode 100644 posts/2026-12-26/news_10.jpg
 To https://github.com/jvitas51-design/insta-autopost
-   29ee379..5186bf3  main -> main
-[main 6039bd8] post 2026-12-23: prepare row
- 1 file changed, 1535 insertions(+)
+   dc21833..f50bf81  main -> main
+[main ff60aff] post 2026-12-26: prepare row
+ 1 file changed, 1723 insertions(+)
 To https://github.com/jvitas51-design/insta-autopost
-   5186bf3..6039bd8  main -> main
-[main fe994a4] post 2026-12-23: premium ready to publish
+   f50bf81..ff60aff  main -> main
+[main 5b8ae3e] post 2026-12-26: assortment_cards ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   6039bd8..fe994a4  main -> main
-[main 21496cd] post 2026-12-23: premium published
- 1 file changed, 1950 insertions(+), 145 deletions(-)
+   ff60aff..5b8ae3e  main -> main
+[main cdf6df3] post 2026-12-26: assortment_cards published
+ 1 file changed, 2115 insertions(+), 113 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   fe994a4..21496cd  main -> main
-[main f490a49] post 2026-12-23: news ready to publish
+   5b8ae3e..cdf6df3  main -> main
+[main cdc5ddc] post 2026-12-26: news ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   21496cd..f490a49  main -> main
-[main 1116f65] post 2026-12-23: news published
- 1 file changed, 1482 insertions(+), 8 deletions(-)
+   cdf6df3..cdc5ddc  main -> main
+[main d928194] post 2026-12-26: news published
+ 1 file changed, 1658 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   f490a49..1116f65  main -> main
-[main 06d030b] post 2026-12-23: reel ready to publish
+   cdc5ddc..d928194  main -> main
+[main 1f78472] post 2026-12-26: assortment ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   1116f65..06d030b  main -> main
-[main 3cc79a4] post 2026-12-23: reel published
- 2 files changed, 1666 insertions(+), 8 deletions(-)
+   d928194..1f78472  main -> main
+[main 73ad383] post 2026-12-26: assortment published
+ 2 files changed, 2018 insertions(+), 24 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   06d030b..3cc79a4  main -> main
-опубліковано Преміум-карусель 18137191366763408
-опубліковано Новинки 18002113218059340
-опубліковано Рилс 18123283475081339
+   1f78472..73ad383  main -> main
+опубліковано Асортимент у картках 18138994297708012
+опубліковано Новинки 18141200719755368
+опубліковано Колаж асортименту 17877344748647265
