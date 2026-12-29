@@ -18232,6 +18232,1466 @@
     ],
     "replaces": "reel"
    }
+  },
+  "2026-12-29": {
+   "reel": {
+    "date": "2026-12-29",
+    "id": "17985878562141203",
+    "published_at": "2026-12-29T18:22:03.926318+02:00",
+    "plan_date": "2026-12-29",
+    "content": {
+     "reel": 11,
+     "reel_sku": "ABN-1058",
+     "news_first": [
+      "ABN-0711"
+     ],
+     "news_interiors": [
+      "empty_21",
+      "empty_29",
+      "empty_07",
+      "empty_39",
+      "empty_09",
+      "empty_41",
+      "empty_13",
+      "empty_47",
+      "empty_19",
+      "empty_05"
+     ],
+     "news_sets": [
+      "custom:BS54657|BS54659",
+      "custom:RCB00116M|RCB00119M|RCB00123M",
+      "custom:BS54653|BS54655",
+      "custom:BSB0004|BSB0006|BSB0010",
+      "custom:BS54666|KHO8662",
+      "custom:BS53855|BS53859|BS53892",
+      "custom:BSB0003|BSB0005",
+      "ABN030125",
+      "custom:BS54352|BS54426"
+     ],
+     "news_set_items": [
+      [
+       "BS54657",
+       "BS54659"
+      ],
+      [
+       "RCB00116M",
+       "RCB00119M",
+       "RCB00123M"
+      ],
+      [
+       "BS54653",
+       "BS54655"
+      ],
+      [
+       "BSB0004",
+       "BSB0006",
+       "BSB0010"
+      ],
+      [
+       "BS54666",
+       "KHO8662"
+      ],
+      [
+       "BS53855",
+       "BS53859",
+       "BS53892"
+      ],
+      [
+       "BSB0003",
+       "BSB0005"
+      ],
+      [
+       "BS54013",
+       "BS54014",
+       "BS54009"
+      ],
+      [
+       "BS54352",
+       "BS54426"
+      ]
+     ],
+     "news_ready_kits": 69,
+     "carousel_artwork": {
+      "selection": {
+       "photo": "ABN-1059",
+       "skus": [
+        "ABN-1059",
+        "ABN-019K",
+        "ABN-037K",
+        "ABN-038K",
+        "ABN-039K",
+        "ABN-043K",
+        "ABN-044K",
+        "ABN-046K",
+        "ABN-047K"
+       ],
+       "style": "author",
+       "_colour": {
+        "hue": [
+         0.2501,
+         0.6134,
+         0.0145,
+         0.001,
+         0.0015,
+         0.0102,
+         0.0784,
+         0.0193,
+         0.0013,
+         0.0026,
+         0.0027,
+         0.005
+        ],
+        "sat": 0.24444509358605077,
+        "light": 0.7204625077696786,
+        "mean": [
+         0.7034,
+         0.6533,
+         0.5868
+        ],
+        "focus": [
+         0.25256826804955296,
+         0.6900555770958566,
+         5.9962731361524164e-05,
+         0.0,
+         0.0,
+         0.002294388301655637,
+         0.04378092731821774,
+         0.011235050684907636,
+         0.0,
+         0.0,
+         1.1588275015860076e-06,
+         4.666990946354243e-06
+        ],
+        "luma": [
+         0.16738574414873372,
+         0.24742325273363178,
+         0.22417922446054186,
+         0.2831134959936256,
+         0.07789828266346696
+        ]
+       },
+       "relaxations": [
+        "близькість кольору",
+        "чергування форм",
+        "штраф за попередні добірки, зйомку й рілси"
+       ],
+       "title": 0,
+       "classic_turn": true,
+       "_card_metrics": [
+        {
+         "sku": "ABN-1059",
+         "base": "rect-white",
+         "size": "40x50",
+         "shape": "vertical",
+         "width": 643,
+         "height": 804,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          214,
+          49,
+          857,
+          853
+         ],
+         "warnings": [],
+         "slide": 2
+        },
+        {
+         "sku": "ABN-019K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 3
+        },
+        {
+         "sku": "ABN-037K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 4
+        },
+        {
+         "sku": "ABN-038K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [],
+         "badge_positions": [],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 5
+        },
+        {
+         "sku": "ABN-039K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 6
+        },
+        {
+         "sku": "ABN-043K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 7
+        },
+        {
+         "sku": "ABN-044K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 8
+        },
+        {
+         "sku": "ABN-046K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 9
+        },
+        {
+         "sku": "ABN-047K",
+         "base": "round-white",
+         "size": "d40",
+         "shape": "round",
+         "width": 822,
+         "height": 822,
+         "badges": [
+          "Metallic"
+         ],
+         "badge_positions": [
+          [
+           "Metallic",
+           [
+            0,
+            19
+           ]
+          ]
+         ],
+         "bounds": [
+          125,
+          50,
+          947,
+          872
+         ],
+         "warnings": [],
+         "slide": 10
+        }
+       ]
+      }
+     },
+     "artwork": {
+      "reel": [
+       "ABN-1058"
+      ],
+      "selection": [
+       "ABN-1059",
+       "ABN-019K",
+       "ABN-037K",
+       "ABN-038K",
+       "ABN-039K",
+       "ABN-043K",
+       "ABN-044K",
+       "ABN-046K",
+       "ABN-047K"
+      ],
+      "news": [
+       "ABN-0711",
+       "BS54657",
+       "BS54659",
+       "RCB00116M",
+       "RCB00119M",
+       "RCB00123M",
+       "BS54653",
+       "BS54655",
+       "BSB0004",
+       "BSB0006",
+       "BSB0010",
+       "BS54666",
+       "KHO8662",
+       "BS53855",
+       "BS53859",
+       "BS53892",
+       "BSB0003",
+       "BSB0005",
+       "BS54013",
+       "BS54014",
+       "BS54009",
+       "BS54352",
+       "BS54426"
+      ]
+     },
+     "selection": [
+      "ABN-1059",
+      "ABN-019K",
+      "ABN-037K",
+      "ABN-038K",
+      "ABN-039K",
+      "ABN-043K",
+      "ABN-044K",
+      "ABN-046K",
+      "ABN-047K"
+     ],
+     "round_covers": {
+      "reel": false,
+      "selection": false
+     },
+     "cover_pairings": 552,
+     "cover_pairings_checked": 24,
+     "relaxations": {
+      "news": [
+       "близькість кольору"
+      ],
+      "selection": [
+       "близькість кольору",
+       "чергування форм",
+       "штраф за попередні добірки, зйомку й рілси"
+      ]
+     },
+     "news_slide_artwork": [
+      [
+       "ABN-0711"
+      ],
+      [
+       "BS54657",
+       "BS54659"
+      ],
+      [
+       "RCB00116M",
+       "RCB00119M",
+       "RCB00123M"
+      ],
+      [
+       "BS54653",
+       "BS54655"
+      ],
+      [
+       "BSB0004",
+       "BSB0006",
+       "BSB0010"
+      ],
+      [
+       "BS54666",
+       "KHO8662"
+      ],
+      [
+       "BS53855",
+       "BS53859",
+       "BS53892"
+      ],
+      [
+       "BSB0003",
+       "BSB0005"
+      ],
+      [
+       "BS54013",
+       "BS54014",
+       "BS54009"
+      ],
+      [
+       "BS54352",
+       "BS54426"
+      ]
+     ],
+     "slot_replacements": {},
+     "interior_retries": [
+      {
+       "slide": 3,
+       "template": "empty_07",
+       "skus": [
+        "RCB00116M",
+        "RCB00119M",
+        "RCB00123M"
+       ],
+       "reasons": [
+        "Проміжки трійки різняться у вихідному розмірі"
+       ],
+       "kind": "news"
+      }
+     ],
+     "interior_failures": [],
+     "interior_metrics": [
+      {
+       "file": "empty_interiors/21.jpg",
+       "skus": [
+        "ABN-0711"
+       ],
+       "boxes": [
+        [
+         420,
+         150,
+         780,
+         599
+        ]
+       ],
+       "widths": [
+        30.0
+       ],
+       "gaps": [],
+       "shapes": [
+        "vertical"
+       ],
+       "group_width": 30.0,
+       "height_positions": [
+        12.5
+       ],
+       "wall_above": 12.5,
+       "wall_below": 8.08,
+       "wall_ratio": 1.546,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 8.083,
+       "heights": "однакові",
+       "contrasts": [
+        30.0
+       ],
+       "first_attempt": true,
+       "slide": 1,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/29.jpg",
+       "skus": [
+        "BS54657",
+        "BS54659"
+       ],
+       "boxes": [
+        [
+         276,
+         170,
+         600,
+         574
+        ],
+        [
+         648,
+         170,
+         972,
+         574
+        ]
+       ],
+       "widths": [
+        27.0,
+        27.0
+       ],
+       "gaps": [
+        4.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 58.0,
+       "height_positions": [
+        14.17,
+        14.17
+       ],
+       "wall_above": 14.17,
+       "wall_below": 8.17,
+       "wall_ratio": 1.735,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 3.0,
+       "heights": "однакові",
+       "contrasts": [
+        71.0,
+        61.0
+       ],
+       "first_attempt": true,
+       "slide": 2,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/7.jpg",
+       "skus": [
+        "RCB00116M",
+        "RCB00119M",
+        "RCB00123M"
+       ],
+       "boxes": [
+        [
+         114,
+         290,
+         414,
+         590
+        ],
+        [
+         450,
+         290,
+         750,
+         590
+        ],
+        [
+         786,
+         290,
+         1086,
+         590
+        ]
+       ],
+       "widths": [
+        25.0,
+        25.0,
+        25.0
+       ],
+       "gaps": [
+        3.0,
+        3.0
+       ],
+       "shapes": [
+        "round",
+        "round",
+        "round"
+       ],
+       "group_width": 81.0,
+       "height_positions": [
+        24.17,
+        24.17,
+        24.17
+       ],
+       "wall_above": 24.17,
+       "wall_below": 13.83,
+       "wall_ratio": 1.747,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 5.833,
+       "heights": "однакові",
+       "contrasts": [
+        220.0,
+        216.0,
+        187.0
+       ],
+       "first_attempt": false,
+       "slide": 3,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/39.jpg",
+       "skus": [
+        "BS54653",
+        "BS54655"
+       ],
+       "boxes": [
+        [
+         312,
+         144,
+         600,
+         503
+        ],
+        [
+         648,
+         144,
+         936,
+         504
+        ]
+       ],
+       "widths": [
+        24.0,
+        24.0
+       ],
+       "gaps": [
+        4.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 52.0,
+       "height_positions": [
+        12.0,
+        12.0
+       ],
+       "wall_above": 12.0,
+       "wall_below": 8.0,
+       "wall_ratio": 1.5,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 4.0,
+       "heights": "однакові",
+       "contrasts": [
+        50.0,
+        56.0
+       ],
+       "first_attempt": true,
+       "slide": 4,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/9.jpg",
+       "skus": [
+        "BSB0004",
+        "BSB0006",
+        "BSB0010"
+       ],
+       "boxes": [
+        [
+         114,
+         252,
+         414,
+         626
+        ],
+        [
+         450,
+         252,
+         750,
+         626
+        ],
+        [
+         786,
+         252,
+         1086,
+         626
+        ]
+       ],
+       "widths": [
+        25.0,
+        25.0,
+        25.0
+       ],
+       "gaps": [
+        3.0,
+        3.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 81.0,
+       "height_positions": [
+        21.0,
+        21.0,
+        21.0
+       ],
+       "wall_above": 21.0,
+       "wall_below": 12.03,
+       "wall_ratio": 1.745,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 7.833,
+       "heights": "однакові",
+       "contrasts": [
+        216.0,
+        219.0,
+        210.0
+       ],
+       "first_attempt": true,
+       "slide": 5,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/41.jpg",
+       "skus": [
+        "BS54666",
+        "KHO8662"
+       ],
+       "boxes": [
+        [
+         274,
+         150,
+         576,
+         528
+        ],
+        [
+         624,
+         150,
+         926,
+         528
+        ]
+       ],
+       "widths": [
+        25.17,
+        25.17
+       ],
+       "gaps": [
+        4.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 54.33,
+       "height_positions": [
+        12.5,
+        12.5
+       ],
+       "wall_above": 12.5,
+       "wall_below": 8.0,
+       "wall_ratio": 1.562,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 3.833,
+       "heights": "однакові",
+       "contrasts": [
+        104.0,
+        160.0
+       ],
+       "first_attempt": true,
+       "slide": 6,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/13.jpg",
+       "skus": [
+        "BS53855",
+        "BS53859",
+        "BS53892"
+       ],
+       "boxes": [
+        [
+         120,
+         271,
+         410,
+         503
+        ],
+        [
+         446,
+         271,
+         736,
+         503
+        ],
+        [
+         772,
+         271,
+         1062,
+         503
+        ]
+       ],
+       "widths": [
+        24.17,
+        24.17,
+        24.17
+       ],
+       "gaps": [
+        3.0,
+        3.0
+       ],
+       "shapes": [
+        "horizontal",
+        "horizontal",
+        "horizontal"
+       ],
+       "group_width": 78.5,
+       "height_positions": [
+        22.58,
+        22.58,
+        22.58
+       ],
+       "wall_above": 22.58,
+       "wall_below": 14.08,
+       "wall_ratio": 1.604,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 3.083,
+       "heights": "однакові",
+       "contrasts": [
+        181.0,
+        171.0,
+        172.0
+       ],
+       "first_attempt": true,
+       "slide": 7,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/47.jpg",
+       "skus": [
+        "BSB0003",
+        "BSB0005"
+       ],
+       "boxes": [
+        [
+         168,
+         178,
+         492,
+         582
+        ],
+        [
+         540,
+         178,
+         864,
+         582
+        ]
+       ],
+       "widths": [
+        27.0,
+        27.0
+       ],
+       "gaps": [
+        4.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 58.0,
+       "height_positions": [
+        14.83,
+        14.83
+       ],
+       "wall_above": 14.83,
+       "wall_below": 8.5,
+       "wall_ratio": 1.745,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 3.0,
+       "heights": "однакові",
+       "contrasts": [
+        214.0,
+        221.0
+       ],
+       "first_attempt": true,
+       "slide": 8,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/19.jpg",
+       "skus": [
+        "BS54013",
+        "BS54014",
+        "BS54009"
+       ],
+       "boxes": [
+        [
+         123,
+         147,
+         409,
+         504
+        ],
+        [
+         457,
+         147,
+         743,
+         504
+        ],
+        [
+         791,
+         147,
+         1077,
+         504
+        ]
+       ],
+       "widths": [
+        23.83,
+        23.83,
+        23.83
+       ],
+       "gaps": [
+        4.0,
+        4.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 79.5,
+       "height_positions": [
+        12.25,
+        12.25,
+        12.25
+       ],
+       "wall_above": 12.25,
+       "wall_below": 8.0,
+       "wall_ratio": 1.531,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 17.0,
+       "heights": "однакові",
+       "contrasts": [
+        162.0,
+        115.0,
+        133.0
+       ],
+       "first_attempt": true,
+       "slide": 9,
+       "kind": "news"
+      },
+      {
+       "file": "empty_interiors/5.jpg",
+       "skus": [
+        "BS54352",
+        "BS54426"
+       ],
+       "boxes": [
+        [
+         408,
+         244,
+         718,
+         641
+        ],
+        [
+         766,
+         244,
+         1075,
+         630
+        ]
+       ],
+       "widths": [
+        25.83,
+        25.75
+       ],
+       "gaps": [
+        4.0
+       ],
+       "shapes": [
+        "vertical",
+        "vertical"
+       ],
+       "group_width": 55.58,
+       "height_positions": [
+        20.33,
+        20.33
+       ],
+       "wall_above": 20.33,
+       "wall_below": 13.58,
+       "wall_ratio": 1.497,
+       "wall_baseline": "меблі або предмети",
+       "obstacle_clearance": 2.583,
+       "heights": "однакові",
+       "contrasts": [
+        20.0,
+        200.0
+       ],
+       "first_attempt": true,
+       "slide": 10,
+       "kind": "news"
+      }
+     ],
+     "card_metrics": [
+      {
+       "sku": "ABN-1059",
+       "base": "rect-white",
+       "size": "40x50",
+       "shape": "vertical",
+       "width": 643,
+       "height": 804,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        214,
+        49,
+        857,
+        853
+       ],
+       "warnings": [],
+       "slide": 2,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-019K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 3,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-037K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 4,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-038K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [],
+       "badge_positions": [],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 5,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-039K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 6,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-043K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 7,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-044K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 8,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-046K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 9,
+       "kind": "selection"
+      },
+      {
+       "sku": "ABN-047K",
+       "base": "round-white",
+       "size": "d40",
+       "shape": "round",
+       "width": 822,
+       "height": 822,
+       "badges": [
+        "Metallic"
+       ],
+       "badge_positions": [
+        [
+         "Metallic",
+         [
+          0,
+          19
+         ]
+        ]
+       ],
+       "bounds": [
+        125,
+        50,
+        947,
+        872
+       ],
+       "warnings": [],
+       "slide": 10,
+       "kind": "selection"
+      }
+     ],
+     "forced_repeats": [],
+     "row_colours": {
+      "reel": {
+       "hue": [
+        0.1878,
+        0.6221,
+        0.0486,
+        0.0175,
+        0.0073,
+        0.0601,
+        0.0474,
+        0.0018,
+        0.0031,
+        0.0024,
+        0.0008,
+        0.001
+       ],
+       "sat": 0.2203073051644641,
+       "light": 0.6888755653261681,
+       "mean": [
+        0.6698,
+        0.6376,
+        0.5682
+       ],
+       "focus": [
+        0.23268644673418917,
+        0.721646085642735,
+        0.03413642323126356,
+        0.0008850026548923112,
+        9.012983332685141e-06,
+        0.010433435628116458,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.00020359312547076983
+       ],
+       "luma": [
+        0.059885433547672166,
+        0.33419418712175225,
+        0.2905966151417799,
+        0.1940603674415485,
+        0.12126339674724727
+       ]
+      },
+      "news": {
+       "hue": [
+        0.3306,
+        0.6649,
+        0.0004,
+        0.0,
+        0.0,
+        0.0001,
+        0.0008,
+        0.0001,
+        0.0001,
+        0.0,
+        0.0002,
+        0.0027
+       ],
+       "sat": 0.21268504291744375,
+       "light": 0.739065479500504,
+       "mean": [
+        0.7389,
+        0.6708,
+        0.5939
+       ],
+       "focus": [
+        0.3742465079154399,
+        0.6253847895548658,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.000368702529694297
+       ],
+       "luma": [
+        0.04278475712326943,
+        0.17749419821428392,
+        0.4543073602792003,
+        0.30406216976277256,
+        0.021351514620473737
+       ]
+      },
+      "selection": {
+       "hue": [
+        0.2548,
+        0.6093,
+        0.0145,
+        0.0011,
+        0.0015,
+        0.0102,
+        0.0791,
+        0.0189,
+        0.0012,
+        0.0026,
+        0.0025,
+        0.0044
+       ],
+       "sat": 0.24367198835072765,
+       "light": 0.7203825117329477,
+       "mean": [
+        0.7034,
+        0.6536,
+        0.5872
+       ],
+       "focus": [
+        0.2608251531154454,
+        0.6814040916701074,
+        7.294834643893928e-05,
+        0.0,
+        0.0,
+        0.00237188748251795,
+        0.04441259272286486,
+        0.010911151544405747,
+        0.0,
+        0.0,
+        2.175118219731638e-06,
+        0.0
+       ],
+       "luma": [
+        0.16748601856227877,
+        0.24808882469273477,
+        0.2244806238842188,
+        0.2816286084399345,
+        0.07831592442083316
+       ]
+      }
+     }
+    },
+    "row_order": [
+     "reel",
+     "news",
+     "selection"
+    ],
+    "accessories": [
+     "M01",
+     "PD-010",
+     "KUB-0010",
+     "KL6968799",
+     "PK-4XL"
+    ]
+   }
   }
  },
  "prepared": {
@@ -26194,7 +27654,7 @@
   }
  },
  "reel_channel_notices": {},
- "assortment_post_count": 15,
+ "assortment_post_count": 16,
  "collage_history": [
   {
    "date": "2026-12-17",
@@ -27598,11 +29058,5 @@
  },
  "assortment_title_next": 0,
  "assortment_maker_next": "Ідейка",
- "classic_author_next": true,
- "inflight": {
-  "plan_date": "2026-12-29",
-  "kind": "reel",
-  "container": "18138819127832218",
-  "requested_at": "2026-12-29T18:21:51.851269+02:00"
- }
+ "classic_author_next": true
 }
