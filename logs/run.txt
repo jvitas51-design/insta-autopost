@@ -1,65 +1,56 @@
-[main f50bf81] post 2026-12-26: media
- 30 files changed, 0 insertions(+), 0 deletions(-)
- create mode 100644 posts/2026-12-26/assortment_01.jpg
- create mode 100644 posts/2026-12-26/assortment_02.jpg
- create mode 100644 posts/2026-12-26/assortment_03.jpg
- create mode 100644 posts/2026-12-26/assortment_04.jpg
- create mode 100644 posts/2026-12-26/assortment_05.jpg
- create mode 100644 posts/2026-12-26/assortment_06.jpg
- create mode 100644 posts/2026-12-26/assortment_07.jpg
- create mode 100644 posts/2026-12-26/assortment_08.jpg
- create mode 100644 posts/2026-12-26/assortment_09.jpg
- create mode 100644 posts/2026-12-26/assortment_10.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_01.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_02.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_03.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_04.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_05.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_06.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_07.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_08.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_09.jpg
- create mode 100644 posts/2026-12-26/assortment_cards_10.jpg
- create mode 100644 posts/2026-12-26/news_01.jpg
- create mode 100644 posts/2026-12-26/news_02.jpg
- create mode 100644 posts/2026-12-26/news_03.jpg
- create mode 100644 posts/2026-12-26/news_04.jpg
- create mode 100644 posts/2026-12-26/news_05.jpg
- create mode 100644 posts/2026-12-26/news_06.jpg
- create mode 100644 posts/2026-12-26/news_07.jpg
- create mode 100644 posts/2026-12-26/news_08.jpg
- create mode 100644 posts/2026-12-26/news_09.jpg
- create mode 100644 posts/2026-12-26/news_10.jpg
+Обкладинка reel-20 без зсуву. Оцінені краї полотна виходять за кадр або мають неправдоподібні пропорції.
+[main 3c82d8b] post 2026-12-29: media
+ 20 files changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 posts/2026-12-29/news_01.jpg
+ create mode 100644 posts/2026-12-29/news_02.jpg
+ create mode 100644 posts/2026-12-29/news_03.jpg
+ create mode 100644 posts/2026-12-29/news_04.jpg
+ create mode 100644 posts/2026-12-29/news_05.jpg
+ create mode 100644 posts/2026-12-29/news_06.jpg
+ create mode 100644 posts/2026-12-29/news_07.jpg
+ create mode 100644 posts/2026-12-29/news_08.jpg
+ create mode 100644 posts/2026-12-29/news_09.jpg
+ create mode 100644 posts/2026-12-29/news_10.jpg
+ create mode 100644 posts/2026-12-29/selection_01.jpg
+ create mode 100644 posts/2026-12-29/selection_02.jpg
+ create mode 100644 posts/2026-12-29/selection_03.jpg
+ create mode 100644 posts/2026-12-29/selection_04.jpg
+ create mode 100644 posts/2026-12-29/selection_05.jpg
+ create mode 100644 posts/2026-12-29/selection_06.jpg
+ create mode 100644 posts/2026-12-29/selection_07.jpg
+ create mode 100644 posts/2026-12-29/selection_08.jpg
+ create mode 100644 posts/2026-12-29/selection_09.jpg
+ create mode 100644 posts/2026-12-29/selection_10.jpg
 To https://github.com/jvitas51-design/insta-autopost
-   dc21833..f50bf81  main -> main
-[main ff60aff] post 2026-12-26: prepare row
- 1 file changed, 1723 insertions(+)
+   a6b82e7..3c82d8b  main -> main
+[main 04540d9] post 2026-12-29: prepare row
+ 1 file changed, 1513 insertions(+)
 To https://github.com/jvitas51-design/insta-autopost
-   f50bf81..ff60aff  main -> main
-[main 5b8ae3e] post 2026-12-26: assortment_cards ready to publish
+   3c82d8b..04540d9  main -> main
+[main 231b863] post 2026-12-29: reel ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   ff60aff..5b8ae3e  main -> main
-[main cdf6df3] post 2026-12-26: assortment_cards published
- 1 file changed, 2115 insertions(+), 113 deletions(-)
+   04540d9..231b863  main -> main
+[main 1cac323] post 2026-12-29: reel published
+ 1 file changed, 1462 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   5b8ae3e..cdf6df3  main -> main
-[main cdc5ddc] post 2026-12-26: news ready to publish
+   231b863..1cac323  main -> main
+[main 2b103e8] post 2026-12-29: news ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   cdf6df3..cdc5ddc  main -> main
-[main d928194] post 2026-12-26: news published
- 1 file changed, 1658 insertions(+), 8 deletions(-)
+   1cac323..2b103e8  main -> main
+[main 21837a1] post 2026-12-29: news published
+ 1 file changed, 1460 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   cdc5ddc..d928194  main -> main
-[main 1f78472] post 2026-12-26: assortment ready to publish
+   2b103e8..21837a1  main -> main
+[main 224545b] post 2026-12-29: selection ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   d928194..1f78472  main -> main
-[main 73ad383] post 2026-12-26: assortment published
- 2 files changed, 2018 insertions(+), 24 deletions(-)
+   21837a1..224545b  main -> main
+[main 79758bc] post 2026-12-29: selection published
+ 2 files changed, 3089 insertions(+), 1131 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   1f78472..73ad383  main -> main
-опубліковано Асортимент у картках 18138994297708012
-опубліковано Новинки 18141200719755368
-опубліковано Колаж асортименту 17877344748647265
+   224545b..79758bc  main -> main
+опубліковано Рилс 17985878562141203
+опубліковано Новинки 17889545484525182
+опубліковано Оновлена підбірка 17921376279577698
