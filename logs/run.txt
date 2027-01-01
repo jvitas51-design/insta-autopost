@@ -1,56 +1,57 @@
 Обкладинка reel-20 без зсуву. Оцінені краї полотна виходять за кадр або мають неправдоподібні пропорції.
-[main 3c82d8b] post 2026-12-29: media
+Обкладинка reel-20 без зсуву. Оцінені краї полотна виходять за кадр або мають неправдоподібні пропорції.
+[main dc03164] post 2027-01-01: media
  20 files changed, 0 insertions(+), 0 deletions(-)
- create mode 100644 posts/2026-12-29/news_01.jpg
- create mode 100644 posts/2026-12-29/news_02.jpg
- create mode 100644 posts/2026-12-29/news_03.jpg
- create mode 100644 posts/2026-12-29/news_04.jpg
- create mode 100644 posts/2026-12-29/news_05.jpg
- create mode 100644 posts/2026-12-29/news_06.jpg
- create mode 100644 posts/2026-12-29/news_07.jpg
- create mode 100644 posts/2026-12-29/news_08.jpg
- create mode 100644 posts/2026-12-29/news_09.jpg
- create mode 100644 posts/2026-12-29/news_10.jpg
- create mode 100644 posts/2026-12-29/selection_01.jpg
- create mode 100644 posts/2026-12-29/selection_02.jpg
- create mode 100644 posts/2026-12-29/selection_03.jpg
- create mode 100644 posts/2026-12-29/selection_04.jpg
- create mode 100644 posts/2026-12-29/selection_05.jpg
- create mode 100644 posts/2026-12-29/selection_06.jpg
- create mode 100644 posts/2026-12-29/selection_07.jpg
- create mode 100644 posts/2026-12-29/selection_08.jpg
- create mode 100644 posts/2026-12-29/selection_09.jpg
- create mode 100644 posts/2026-12-29/selection_10.jpg
+ create mode 100644 posts/2027-01-01/news_01.jpg
+ create mode 100644 posts/2027-01-01/news_02.jpg
+ create mode 100644 posts/2027-01-01/news_03.jpg
+ create mode 100644 posts/2027-01-01/news_04.jpg
+ create mode 100644 posts/2027-01-01/news_05.jpg
+ create mode 100644 posts/2027-01-01/news_06.jpg
+ create mode 100644 posts/2027-01-01/news_07.jpg
+ create mode 100644 posts/2027-01-01/news_08.jpg
+ create mode 100644 posts/2027-01-01/news_09.jpg
+ create mode 100644 posts/2027-01-01/news_10.jpg
+ create mode 100644 posts/2027-01-01/premium_01.jpg
+ create mode 100644 posts/2027-01-01/premium_02.jpg
+ create mode 100644 posts/2027-01-01/premium_03.jpg
+ create mode 100644 posts/2027-01-01/premium_04.jpg
+ create mode 100644 posts/2027-01-01/premium_05.jpg
+ create mode 100644 posts/2027-01-01/premium_06.jpg
+ create mode 100644 posts/2027-01-01/premium_07.jpg
+ create mode 100644 posts/2027-01-01/premium_08.jpg
+ create mode 100644 posts/2027-01-01/premium_09.jpg
+ create mode 100644 posts/2027-01-01/premium_10.jpg
 To https://github.com/jvitas51-design/insta-autopost
-   a6b82e7..3c82d8b  main -> main
-[main 04540d9] post 2026-12-29: prepare row
- 1 file changed, 1513 insertions(+)
+   8b97b04..dc03164  main -> main
+[main 546f038] post 2027-01-01: prepare row
+ 1 file changed, 1467 insertions(+)
 To https://github.com/jvitas51-design/insta-autopost
-   3c82d8b..04540d9  main -> main
-[main 231b863] post 2026-12-29: reel ready to publish
+   dc03164..546f038  main -> main
+[main 12b919a] post 2027-01-01: premium ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   04540d9..231b863  main -> main
-[main 1cac323] post 2026-12-29: reel published
- 1 file changed, 1462 insertions(+), 8 deletions(-)
+   546f038..12b919a  main -> main
+[main d46af7f] post 2027-01-01: premium published
+ 1 file changed, 2324 insertions(+), 597 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   231b863..1cac323  main -> main
-[main 2b103e8] post 2026-12-29: news ready to publish
+   12b919a..d46af7f  main -> main
+[main 339cf81] post 2027-01-01: news ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   1cac323..2b103e8  main -> main
-[main 21837a1] post 2026-12-29: news published
- 1 file changed, 1460 insertions(+), 8 deletions(-)
+   d46af7f..339cf81  main -> main
+[main f6c611c] post 2027-01-01: news published
+ 1 file changed, 1414 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   2b103e8..21837a1  main -> main
-[main 224545b] post 2026-12-29: selection ready to publish
+   339cf81..f6c611c  main -> main
+[main 6d985a2] post 2027-01-01: reel ready to publish
  1 file changed, 7 insertions(+), 1 deletion(-)
 To https://github.com/jvitas51-design/insta-autopost
-   21837a1..224545b  main -> main
-[main 79758bc] post 2026-12-29: selection published
- 2 files changed, 3089 insertions(+), 1131 deletions(-)
+   f6c611c..6d985a2  main -> main
+[main 89a0fcb] post 2027-01-01: reel published
+ 2 files changed, 1594 insertions(+), 8 deletions(-)
 To https://github.com/jvitas51-design/insta-autopost
-   224545b..79758bc  main -> main
-опубліковано Рилс 17985878562141203
-опубліковано Новинки 17889545484525182
-опубліковано Оновлена підбірка 17921376279577698
+   6d985a2..89a0fcb  main -> main
+опубліковано Преміум-карусель 18003500769099233
+опубліковано Новинки 18132381628906517
+опубліковано Рилс 18110859859996632
