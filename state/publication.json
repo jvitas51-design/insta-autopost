@@ -35485,5 +35485,11 @@
  },
  "assortment_title_next": 0,
  "assortment_maker_next": "Ідейка",
- "classic_author_next": false
+ "classic_author_next": false,
+ "inflight": {
+  "plan_date": "2027-01-01",
+  "kind": "news",
+  "container": "18139096717832218",
+  "requested_at": "2027-01-01T18:30:04.927226+02:00"
+ }
 }
